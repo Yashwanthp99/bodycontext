@@ -258,7 +258,7 @@ fun LogScreen(model: AppModel) {
 }
 
 @Composable
-private fun DateBar(model: AppModel) {
+internal fun DateBar(model: AppModel) {
     val day by model.day.collectAsState()
     val date = model.activeDate
     val isToday = date == model.todayIso

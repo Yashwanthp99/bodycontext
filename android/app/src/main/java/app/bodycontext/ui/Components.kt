@@ -72,7 +72,9 @@ fun Meter(label: String, value: Double, lo: Double?, hi: Double?, scale: Double,
     val p = LocalPalette.current
     val inRange = (lo == null || value >= lo) && (hi == null || value <= hi)
     val over = hi != null && value > hi
-    val fill = when { over && overIsBad -> p.over; inRange && lo != null -> p.good; else -> p.accent }
+    // Calories: green in range, red over. Protein/steps: green once the minimum is reached, even above the goal.
+    val reached = lo != null && value >= lo && (!over || !overIsBad)
+    val fill = when { over && overIsBad -> p.over; reached -> p.good; else -> p.accent }
     val target = when {
         lo != null && hi != null && lo != hi -> "${Logic.fmt(lo)}–${Logic.fmt(hi)}"
         hi != null -> Logic.fmt(hi)

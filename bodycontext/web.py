@@ -237,11 +237,13 @@ def day_view(request: Request, day: str = ""):
     entries = [public_meal(m) for m in user.meals(day, next_day(day))]
     info = user.day(day)
     profile = user.profile() or {}
-    steps = (user.wearable(day, next_day(day)).get(day) or {}).get("steps")
+    wearable = user.wearable(day, next_day(day)).get(day) or {}
+    steps = wearable.get("steps")
     return {"date": day, "today": today.isoformat(), "entries": entries, "totals": day_totals(entries),
             "finished": bool(info.get("finished")), "usuals": current_usuals(user, today.isoformat()),
             "meals": user.meal_names(today.isoformat()), "goal": user.settings().get("goal"),
             "last_food_day": profile.get("last_food_day"), "steps": steps,
+            "burn": wearable.get("total_burn_kcal"), "sleep_hours": wearable.get("longest_sleep_hours"),
             "ai_left": user.ai_left(today.isoformat(), AI_DAILY_LIMIT), "ai_limit": AI_DAILY_LIMIT}
 
 
