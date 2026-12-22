@@ -1,5 +1,15 @@
 package app.bodycontext.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.border
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -117,6 +127,15 @@ fun LogScreen(model: AppModel) {
     val sections = listOf(null, "Today", "Add food") + listOfNotNull("Check before saving".takeIf { drafts.isNotEmpty() },
         "Quick Add".takeIf { usuals.isNotEmpty() }, "Logged")
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // Quick Add puts the food in "Check before saving" (above), which may be off screen: confirm it and offer a jump there.
+    fun addUsual(u: Usual, factor: Double, announce: Boolean = true) {
+        val item = Logic.scaled(u, factor, Logic.guessMeal(meals))
+        model.addDraft(item)
+        if (announce) model.say("Added ${item.food} — review and save it above", "Review") {
+            scope.launch { listState.animateScrollToItem(3) }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(state = listState, contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { DateBar(model) }
@@ -201,7 +220,9 @@ fun LogScreen(model: AppModel) {
                 val picks = Logic.quickPicks(usuals)
                 picks.chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { u -> UsualCard(u, Modifier.weight(1f)) { model.addDraft(Logic.scaled(u, 1.0, Logic.guessMeal(meals))) } }
+                        pair.forEach { u ->
+                            UsualCard(u, drafts.count { it.source == "usual" && it.food == u.food }, Modifier.weight(1f)) { addUsual(u, 1.0) }
+                        }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
@@ -232,7 +253,7 @@ fun LogScreen(model: AppModel) {
             confirmButton = { TextButton(onClick = { model.deleteEntry(e); deleting = null }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
     }
-    if (showAll) AllUsualsSheet(day?.usuals.orEmpty(), onAdd = { u, f -> model.addDraft(Logic.scaled(u, f, Logic.guessMeal(meals))) },
+    if (showAll) AllUsualsSheet(day?.usuals.orEmpty(), drafts, onAdd = { u, f -> addUsual(u, f, announce = false) },
         onDone = { showAll = false })
 }
 
@@ -252,10 +273,21 @@ private fun DateBar(model: AppModel) {
 }
 
 @Composable
-private fun UsualCard(u: Usual, modifier: Modifier, onAdd: () -> Unit) {
+private fun UsualCard(u: Usual, added: Int, modifier: Modifier, onAdd: () -> Unit) {
     val p = LocalPalette.current
-    Box(modifier.clip(RoundedCornerShape(14.dp)).background(p.surface2).clickable(onClickLabel = "Add to drafts", onClick = onAdd)
-        .semantics(mergeDescendants = true) { contentDescription = "Add ${u.food}, ${Logic.fmt(u.kcal)} kcal, ${Logic.fmt(u.protein_g)} g protein" }
+    // A quick "pop" each time it's added, and a green outline + check while it's waiting in the drafts.
+    val pop = remember { Animatable(1f) }
+    LaunchedEffect(added) {
+        if (added > 0) { pop.snapTo(0.94f); pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f)) }
+    }
+    val border by animateColorAsState(if (added > 0) p.good else Color.Transparent, label = "added")
+    Box(modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }
+        .clip(RoundedCornerShape(14.dp)).background(p.surface2).border(2.dp, border, RoundedCornerShape(14.dp))
+        .clickable(onClickLabel = "Add to drafts", onClick = onAdd)
+        .semantics(mergeDescendants = true) {
+            contentDescription = "Add ${u.food}, ${Logic.fmt(u.kcal)} kcal, ${Logic.fmt(u.protein_g)} g protein" +
+                (if (added > 0) ". Added $added" else "")
+        }
         .padding(10.dp)) {
         Column(Modifier.padding(end = 22.dp)) {
             Text(u.group, fontSize = 10.sp, color = p.muted, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -263,7 +295,10 @@ private fun UsualCard(u: Usual, modifier: Modifier, onAdd: () -> Unit) {
             Text(u.quantity.ifBlank { "usual portion" }, fontSize = 11.sp, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${Logic.fmt(u.kcal)} kcal · ${Logic.fmt(u.protein_g)} g P", fontSize = 11.sp, maxLines = 1)
         }
-        Icon(Icons.Default.Add, null, Modifier.align(Alignment.BottomEnd).size(20.dp), tint = p.accent)
+        if (added > 0) Row(Modifier.align(Alignment.BottomEnd), verticalAlignment = Alignment.CenterVertically) {
+            if (added > 1) Text("×$added", fontSize = 11.sp, color = p.good, fontWeight = FontWeight.Bold)
+            Icon(Icons.Default.CheckCircle, null, Modifier.size(20.dp), tint = p.good)
+        } else Icon(Icons.Default.Add, null, Modifier.align(Alignment.BottomEnd).size(20.dp), tint = p.accent)
     }
 }
 
@@ -436,7 +471,7 @@ fun MealPicker(value: String, meals: List<String>, modifier: Modifier = Modifier
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AllUsualsSheet(usuals: List<Usual>, onAdd: (Usual, Double) -> Unit, onDone: () -> Unit) {
+private fun AllUsualsSheet(usuals: List<Usual>, drafts: List<FoodItem>, onAdd: (Usual, Double) -> Unit, onDone: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var added by remember { mutableStateOf(0) }
     val p = LocalPalette.current
@@ -447,13 +482,22 @@ private fun AllUsualsSheet(usuals: List<Usual>, onAdd: (Usual, Double) -> Unit, 
                 TextButton(onClick = onDone) { Text(if (added > 0) "Done ($added)" else "Done") }
             }
             OutlinedTextField(query, { query = it }, placeholder = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Muted("Tap a portion to add it to your drafts.", Modifier.padding(vertical = 6.dp))
+            Muted(if (added > 0) "$added added — tap Done, then Save in “Check before saving”." else "Tap a portion to add it to your drafts.",
+                Modifier.padding(vertical = 6.dp))
         }
         val shown = usuals.filter { query.isBlank() || it.food.contains(query.trim(), ignoreCase = true) }
         LazyColumn(Modifier.padding(horizontal = 20.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)) {
             items(shown, key = { it.food }) { u ->
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    Text(u.food, fontWeight = FontWeight.SemiBold)
+                    val inDrafts = drafts.count { it.source == "usual" && it.food == u.food }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(u.food, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
+                        if (inDrafts > 0) {
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Default.CheckCircle, null, Modifier.size(16.dp), tint = p.good)
+                            Text(" Added" + if (inDrafts > 1) " ×$inDrafts" else "", fontSize = 12.sp, color = p.good, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                     Muted("${u.group} · ${u.quantity.ifBlank { "usual portion" }} · ${Logic.fmt(u.kcal)} kcal · ${Logic.fmt(u.protein_g)} g P · ${u.times}×")
                     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0.5 to "½", 1.0 to "1×", 1.5 to "1½", 2.0 to "2×").forEach { (f, label) ->
