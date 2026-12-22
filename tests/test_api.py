@@ -147,6 +147,11 @@ class ApiTests(unittest.TestCase):
         self.assertIn("reconnect", " ".join(r.json()["warnings"]).lower())
         self.assertFalse(self.client.get("/v1/me", headers=h).json()["health"]["connected"])
 
+    def test_client_secret_may_be_downloaded_json(self):
+        with patch.dict(os.environ, {"GOOGLE_WEB_CLIENT_SECRET": '{"web": {"client_id": "web-client", "client_secret": "GOCSPX-abc"}}'}):
+            self.assertEqual(health._client(), ("web-client", "GOCSPX-abc"))
+        self.assertEqual(health._client(), ("web-client", "s"))
+
     def test_public_pages(self):
         self.assertIn("Delete account", self.client.get("/privacy").text)
         self.assertEqual(self.client.get("/delete-account").status_code, 200)

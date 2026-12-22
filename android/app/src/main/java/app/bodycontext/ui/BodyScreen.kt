@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -67,7 +69,9 @@ fun BodyScreen(model: AppModel) {
         putJsonObject("units") { put("weight", w); put("waist", c) }
     }, done = "Units updated")
 
-    LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val listState = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { MeasureCard(model, wu, cu, onWeightUnit = { setUnits(w = it) }, onWaistUnit = { setUnits(c = it) }) }
         item {
             SectionCard(title = "Body composition", trailing = {
@@ -101,6 +105,8 @@ fun BodyScreen(model: AppModel) {
                 }
             }
         }
+    }
+    SectionDots(listState, listOf("Log measurements", "Body composition", "Recent entries"))
     }
     deleting?.let { d ->
         AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete ${Logic.shortDate(d)}?") },

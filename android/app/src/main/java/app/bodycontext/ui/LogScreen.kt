@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -110,7 +112,13 @@ fun LogScreen(model: AppModel) {
     if (camera) CameraCapture(onPhoto = { photo = it; camera = false }, onClose = { camera = false })
 
     val meals = day?.meals.orEmpty()
-    LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val usuals = day?.usuals.orEmpty()
+    // One entry per list item below: the date bar has no dot of its own.
+    val sections = listOf(null, "Today", "Add food") + listOfNotNull("Check before saving".takeIf { drafts.isNotEmpty() },
+        "Quick Add".takeIf { usuals.isNotEmpty() }, "Logged")
+    val listState = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { DateBar(model) }
         item {
             SectionCard {
@@ -184,7 +192,6 @@ fun LogScreen(model: AppModel) {
                 }
             }
         }
-        val usuals = day?.usuals.orEmpty()
         if (usuals.isNotEmpty()) item {
             SectionCard(title = "Quick Add", trailing = { Muted("learned from your log") }) {
                 val picks = Logic.quickPicks(usuals)
@@ -200,6 +207,8 @@ fun LogScreen(model: AppModel) {
             }
         }
         item { LoggedList(model, onEdit = { editing = it }, onDelete = { deleting = it }) }
+    }
+    SectionDots(listState, sections)
     }
 
     draftEditing?.let { i ->

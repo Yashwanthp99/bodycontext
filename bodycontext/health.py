@@ -21,7 +21,14 @@ _lock = threading.Lock()
 
 
 def _client():
-    cid, secret = os.getenv("GOOGLE_WEB_CLIENT_ID"), os.getenv("GOOGLE_WEB_CLIENT_SECRET")
+    cid, secret = os.getenv("GOOGLE_WEB_CLIENT_ID"), (os.getenv("GOOGLE_WEB_CLIENT_SECRET") or "").strip()
+    if secret.startswith("{"):  # the whole client JSON downloaded from Google Cloud also works
+        try:
+            info = json.loads(secret)
+            info = info.get("web") or info.get("installed") or info
+            secret, cid = info.get("client_secret", ""), cid or info.get("client_id")
+        except ValueError:
+            secret = ""
     if not cid or not secret:
         raise RuntimeError("Set GOOGLE_WEB_CLIENT_ID and GOOGLE_WEB_CLIENT_SECRET")
     return cid, secret

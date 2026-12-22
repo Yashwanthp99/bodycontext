@@ -4,9 +4,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -22,11 +24,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.bodycontext.AppModel
+import app.bodycontext.data.Dashboard
 import app.bodycontext.data.Logic
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private class TrendSeries(d: Dashboard, wu: String) {
+    val weekly = d.view.by == "week"
+    val labels: List<String>
+    val intake: List<Double?>; val burn: List<Double?>; val protein: List<Double?>; val steps: List<Double?>; val weight: List<Double?>
+    val dates: List<String>
+    init {
+        if (weekly) {
+            val w = Logic.byWeek(d.daily)
+            dates = w.map { it.start }; labels = w.map { Logic.monthDay(it.start) }
+            intake = w.map { it.kcal }; burn = w.map { it.burn }; protein = w.map { it.protein }; steps = w.map { it.steps }
+            weight = w.map { it.weight?.let { kg -> Logic.fromKg(kg, wu) } }
+        } else {
+            val rows = d.daily
+            dates = rows.map { it.date }; labels = rows.map { it.date.substring(5).replace('-', '/') }
+            intake = rows.map { if (it.food_log_complete) it.intake_kcal else null }; burn = rows.map { it.total_burn_kcal_estimate }
+            protein = rows.map { if (it.food_log_complete) it.protein_g else null }; steps = rows.map { it.steps }
+            weight = rows.map { it.weight_kg?.let { kg -> Logic.fromKg(kg, wu) } }
+        }
+    }
+    fun when_(i: Int) = if (weekly) "Week of ${Logic.monthDay(dates[i])}" else Logic.shortDate(dates[i]).replaceFirstChar { it.uppercase() }
+    val hasSteps get() = steps.any { it != null }
+    val hasWeight get() = weight.count { it != null } >= 2
+}
+
+private fun notesFor(d: Dashboard) = d.warnings.filter { it.startsWith("Fitbit") || it.startsWith("Older") || it.contains("Fewer than 7") }
 
 private val RANGES = listOf("7" to "7 days", "14" to "14 days", "28" to "28 days", "3m" to "3M", "6m" to "6M", "9m" to "9M", "max" to "Max")
 
@@ -42,7 +71,16 @@ fun TrendsScreen(model: AppModel) {
     val wu = me?.settings?.units?.weight ?: "kg"
     var calMetric by remember { mutableStateOf("both") }
 
-    LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val series = remember(dash, wu) { dash?.let { TrendSeries(it, wu) } }
+    val sections = dash?.let { d ->
+        listOf(null, null, "Summary", "Calories", "Protein", "Steps".takeIf { series!!.hasSteps }, "Weight".takeIf { series!!.hasWeight },
+            "Consistency", "Notes".takeIf { notesFor(d).isNotEmpty() || !d.health.connected })
+            .filterIndexed { i, label -> i < 2 || label != null }
+    } ?: listOf(null)
+    val listState = rememberLazyListState()
+
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 RANGES.forEach { (key, label) ->
@@ -53,7 +91,10 @@ fun TrendsScreen(model: AppModel) {
             if ("dash" in loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
         }
         val d = dash ?: return@LazyColumn
-        val weekly = d.view.by == "week"
+        val t = series ?: return@LazyColumn
+        val weekly = t.weekly
+        val labels = t.labels; val intake = t.intake; val burn = t.burn; val protein = t.protein; val steps = t.steps; val weight = t.weight
+        fun when_(i: Int) = t.when_(i)
         item {
             Muted(buildString {
                 append(d.view.label ?: "${Logic.monthDay(d.view.start)} – ${Logic.monthDay(LocalDate.parse(d.view.end).minusDays(1).toString())}")
@@ -73,22 +114,6 @@ fun TrendsScreen(model: AppModel) {
                     "${d.coverage.paired_energy_days} days with burn", modifier = Modifier.weight(1f))
             }
         }
-        val labels: List<String>
-        val intake: List<Double?>; val burn: List<Double?>; val protein: List<Double?>; val steps: List<Double?>; val weight: List<Double?>
-        val dates: List<String>
-        if (weekly) {
-            val w = Logic.byWeek(d.daily)
-            dates = w.map { it.start }; labels = w.map { Logic.monthDay(it.start) }
-            intake = w.map { it.kcal }; burn = w.map { it.burn }; protein = w.map { it.protein }; steps = w.map { it.steps }
-            weight = w.map { it.weight?.let { kg -> Logic.fromKg(kg, wu) } }
-        } else {
-            val rows = d.daily
-            dates = rows.map { it.date }; labels = rows.map { it.date.substring(5).replace('-', '/') }
-            intake = rows.map { if (it.food_log_complete) it.intake_kcal else null }; burn = rows.map { it.total_burn_kcal_estimate }
-            protein = rows.map { if (it.food_log_complete) it.protein_g else null }; steps = rows.map { it.steps }
-            weight = rows.map { it.weight_kg?.let { kg -> Logic.fromKg(kg, wu) } }
-        }
-        fun when_(i: Int) = if (weekly) "Week of ${Logic.monthDay(dates[i])}" else Logic.shortDate(dates[i]).replaceFirstChar { it.uppercase() }
         item {
             SectionCard(title = "Calories in vs. burned") {
                 TrendChart(labels, listOf(
@@ -109,7 +134,7 @@ fun TrendsScreen(model: AppModel) {
                 Muted("Green: reached at least ${Logic.fmt(pLo)} g.", Modifier.padding(top = 6.dp))
             }
         }
-        if (steps.any { it != null }) item {
+        if (t.hasSteps) item {
             val target = d.summary.steps_target ?: goal.steps_per_day ?: 10000.0
             SectionCard(title = "Daily steps") {
                 TrendChart(labels, listOf(Series("Steps", steps, p.accent, colors = steps.map { if (it != null && it >= target) p.good else p.accent })),
@@ -117,7 +142,7 @@ fun TrendsScreen(model: AppModel) {
                 Muted("Green: hit ${Logic.fmt(target)} steps.", Modifier.padding(top = 6.dp))
             }
         }
-        if (weight.count { it != null } >= 2) item {
+        if (t.hasWeight) item {
             SectionCard(title = "Weight") {
                 TrendChart(labels, listOf(Series("Weight ($wu)", weight, p.accent, line = true)), fromZero = false,
                     detail = { i -> "${when_(i)}: ${Logic.fmt1(weight[i])} $wu" })
@@ -130,13 +155,15 @@ fun TrendsScreen(model: AppModel) {
                 ConsistencyCalendar(d.daily, calMetric, goal, d.summary.steps_target ?: 10000.0, wu)
             }
         }
-        val notes = d.warnings.filter { it.startsWith("Fitbit") || it.startsWith("Older") || it.contains("Fewer than 7") }
+        val notes = notesFor(d)
         if (notes.isNotEmpty() || !d.health.connected) item {
             SectionCard {
                 if (!d.health.connected) Muted("Connect Fitbit / Google Health in Settings to see steps and calories burned.")
                 notes.forEach { Muted(it) }
             }
         }
+    }
+    SectionDots(listState, sections)
     }
 }
 
