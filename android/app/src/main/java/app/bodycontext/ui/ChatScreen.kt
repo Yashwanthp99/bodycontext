@@ -83,7 +83,7 @@ fun ChatScreen(model: AppModel) {
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(question, { question = it }, Modifier.weight(1f), placeholder = { Text("Ask a question") }, maxLines = 4,
-                supportingText = { aiLeft?.let { Text("$it AI uses left today") } })
+                supportingText = { aiLeft?.let { Text(if (it < 0) "Unlimited AI uses" else "$it AI uses left today") } })
             IconButton(onClick = {
                 if (!allowed) model.say("Tick the box to allow sending your summaries first")
                 else if (question.isNotBlank()) { model.ask(question.trim(), days.toInt()); question = "" }

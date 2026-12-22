@@ -191,7 +191,7 @@ fun LogScreen(model: AppModel) {
                     Text(if (busy == "Estimating…") "Estimating…" else "Estimate nutrition")
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Muted(aiLeft?.let { "$it of ${day?.ai_limit ?: it} AI estimates left today" } ?: "", Modifier.weight(1f))
+                    Muted(aiLeft?.let { if (it < 0) "Unlimited AI estimates" else "$it of ${day?.ai_limit ?: it} AI estimates left today" } ?: "", Modifier.weight(1f))
                     TextButton(onClick = { model.addDraft(FoodItem(meal = Logic.guessMeal(meals), source = "manual")); draftEditing = drafts.size }) {
                         Text("Enter manually")
                     }

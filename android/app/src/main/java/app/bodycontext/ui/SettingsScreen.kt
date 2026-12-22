@@ -67,7 +67,7 @@ fun SettingsScreen(model: AppModel) {
         item {
             SectionCard(title = "Account") {
                 Text(me?.email ?: model.session.email.orEmpty())
-                Muted(me?.let { "${it.ai_left} of ${it.ai_limit} AI uses left today" } ?: "")
+                Muted(me?.let { if (it.ai_left < 0) "Unlimited AI uses" else "${it.ai_left} of ${it.ai_limit} AI uses left today" } ?: "")
                 TextButton(onClick = { model.signOut() }) { Text("Sign out") }
             }
         }
