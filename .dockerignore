@@ -1,10 +1,8 @@
 .venv/
 private/
-data/
-config.json
+android/
+tests/
 *.sqlite*
 __pycache__/
 .DS_Store
-tests/
-examples/
-docs/
+.git/

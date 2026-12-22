@@ -1,4 +1,4 @@
-"""Your usual foods, learned from the Daily Log itself.
+"""Your usual foods, learned from your own log.
 
 Foods you log often are grouped by name (ignoring case, '&' vs 'and', and
 plurals). Each keeps the portion and nutrition from the most recent time you
@@ -6,9 +6,9 @@ logged it, so a recipe change (e.g. new milk) is picked up automatically.
 """
 import re
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date
 
-from .meal_sheet import NUMBER_FIELDS
+from .foods import NUMBER_FIELDS
 
 
 def key(name):
@@ -35,13 +35,13 @@ def build(entries, today, limit=80):
     now = date.fromisoformat(today)
     groups = {}
     for e in entries:
-        if e["status"].casefold() != "consumed" or e["kcal"] is None or e["protein_g"] is None:
+        if e.get("status", "Consumed").casefold() != "consumed" or e.get("kcal") is None or e.get("protein_g") is None:
             continue
         g = groups.setdefault(key(e["food"]), {"count": 0, "score": 0.0, "last": None, "last_scaled": False, "meals": Counter()})
         weight = 0.5 ** (max(0, (now - date.fromisoformat(e["date"])).days) / HALF_LIFE_DAYS)
         g["count"] += 1
         g["score"] += weight
-        g["meals"][group_of(e["meal"])] += weight
+        g["meals"][group_of(e.get("meal"))] += weight
         # Your portion = the latest plain entry; a one-off "usual × 2" doesn't redefine it.
         scaled = "(your usual ×" in (e.get("notes") or "")
         if g["last"] is None or (e["date"] >= g["last"]["date"] and not scaled) or g["last_scaled"]:
@@ -53,9 +53,9 @@ def build(entries, today, limit=80):
             continue  # one-offs aren't "usual"
         e = g["last"]
         group = g["meals"].most_common(1)[0][0]
-        out.append({"food": e["food"], "quantity": e["quantity"], "meal": e["meal"], "group": group, "times": g["count"],
+        out.append({"food": e["food"], "quantity": e.get("quantity", ""), "meal": e.get("meal", ""), "group": group, "times": g["count"],
                     "score": round(g["score"], 2),
-                    "last_date": e["date"], **{k: e[k] for k in NUMBER_FIELDS}})
+                    "last_date": e["date"], **{k: e.get(k) for k in NUMBER_FIELDS}})
         if len(out) >= limit:
             break
     return out

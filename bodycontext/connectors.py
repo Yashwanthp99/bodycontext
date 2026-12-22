@@ -1,29 +1,20 @@
 from __future__ import annotations
 
 import json
-import os
 import random
-import tempfile
 import time
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-from zoneinfo import ZoneInfo
 
-from .core import number, parse_table
-from .daily_log import parse_daily_log
+from .core import number
 
 HEALTH_ROOT = "https://health.googleapis.com/v4/users/me/dataTypes/"
-# Read + write: the phone app appends food rows. It only touches the configured Daily Log tab.
-SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 ACTIVITY_SCOPE = "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly"
 SLEEP_SCOPE = "https://www.googleapis.com/auth/googlehealth.sleep.readonly"
-# Optional: weight and body fat from a Fitbit scale or the Fitbit app. Older sign-ins
-# without it keep working; body measurements are simply skipped until you sign in again.
+# Weight and body fat from a Fitbit scale or the Fitbit app (optional at consent).
 BODY_METRICS_SCOPE = "https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly"
-OPTIONAL_SCOPES = {"health": [BODY_METRICS_SCOPE]}
 
 
 class APIError(RuntimeError):
@@ -53,72 +44,14 @@ def request_json(url, *, token, body=None, retry=True, method=None):
     raise APIError("Retry limit reached")
 
 
-def private_write(path, content):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(content)
-        os.replace(name, path)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
 
 
-def scopes(config, provider):
-    if provider == "sheets":
-        return [SHEETS_SCOPE]
-    return [ACTIVITY_SCOPE] + ([SLEEP_SCOPE] if config["health"].get("sleep_enabled", True) else [])
 
 
-def authorize(config, provider):
-    from google_auth_oauthlib.flow import InstalledAppFlow
-    flow = InstalledAppFlow.from_client_secrets_file(config["oauth_client_file"], scopes(config, provider), autogenerate_code_verifier=True)
-    credentials = flow.run_local_server(host="localhost", port=8765, open_browser=True, prompt="consent", timeout_seconds=180)
-    granted = set(credentials.granted_scopes or credentials.scopes or [])
-    if not set(scopes(config, provider)).issubset(granted):
-        raise APIError("Some required permissions were declined. Disable sleep in config if unwanted, then reconnect.")
-    if not credentials.refresh_token:
-        raise APIError("No refresh token returned; reconnect with consent for offline access")
-    private_write(Path(config["private_dir"]) / f"{provider}_token.json", credentials.to_json())
 
 
-def access_token(config, provider):
-    from google.auth.transport.requests import Request as GoogleRequest
-    from google.oauth2.credentials import Credentials
-    path = Path(config["private_dir"]) / f"{provider}_token.json"
-    if not path.exists():
-        raise APIError(f"Connect {provider} first: python -m bodycontext authorize {provider}")
-    info = json.loads(path.read_text())
-    stored = info.get("scopes") or []
-    if isinstance(stored, str):
-        stored = stored.split()
-    needed = scopes(config, provider)
-    if not set(needed) <= set(stored):
-        raise APIError("Required scopes changed; reconnect this provider")
-    needed = needed + [s for s in OPTIONAL_SCOPES.get(provider, []) if s in stored]
-    # Google Health rejects access tokens that also carry other scopes (e.g. Sheets),
-    # so mint a token limited to this provider's scopes from the shared refresh token.
-    narrowed = set(stored) != set(needed)
-    credentials = Credentials.from_authorized_user_info(info, scopes=needed)
-    if narrowed or not credentials.valid:
-        if not credentials.refresh_token:
-            raise APIError("Missing refresh token; reconnect this provider")
-        try:
-            credentials.refresh(GoogleRequest())
-        except Exception:
-            raise APIError("Google token refresh failed; reconnect (testing tokens may expire after 7 days).") from None
-        private_write(path, credentials.to_json())
-    return credentials.token
 
 
-def has_scope(config, provider, scope):
-    path = Path(config["private_dir"]) / f"{provider}_token.json"
-    if not path.exists():
-        return False
-    stored = json.loads(path.read_text()).get("scopes") or []
-    return scope in (stored.split() if isinstance(stored, str) else stored)
 
 
 def sample_date(sample_time):
@@ -154,59 +87,12 @@ def fetch_body_metrics(token, start, end):
     return sorted(days.values(), key=lambda r: r["date"])
 
 
-def sheet_values(token, spreadsheet_id, selected_range, date_render="FORMATTED_STRING", value_render="UNFORMATTED_VALUE"):
-    url = f"https://sheets.googleapis.com/v4/spreadsheets/{quote(spreadsheet_id, safe='')}/values/{quote(selected_range, safe='')}"
-    url += "?" + urlencode({"valueRenderOption": value_render, "dateTimeRenderOption": date_render})
-    return request_json(url, token=token).get("values", [])
 
 
-def sheet_grid(token, spreadsheet_id, selected_range):
-    url = f"https://sheets.googleapis.com/v4/spreadsheets/{quote(spreadsheet_id, safe='')}"
-    fields = ("sheets(properties(sheetId,title,gridProperties(rowCount)),"
-              "data(startRow,startColumn,rowData(values(formattedValue,effectiveValue,effectiveFormat(backgroundColor,backgroundColorStyle)))))")
-    return request_json(url + "?" + urlencode({"ranges": selected_range, "fields": fields}), token=token)
 
 
-def fetch_sheets(config, token, today=None):
-    cfg = config["sheets"]
-    if not cfg["spreadsheet_id"] or cfg["spreadsheet_id"].startswith("YOUR_"):
-        raise ValueError("Set sheets.spreadsheet_id in config.json")
-    result = {}
-    mode = cfg.get("nutrition_input", "daily_summary")
-    if mode not in ("daily_summary", "meal_log"):
-        raise ValueError("nutrition_input must be daily_summary or meal_log")
-    for kind in ("nutrition", "body"):
-        selected = cfg.get(kind + "_range")
-        if selected:
-            if kind == "nutrition" and mode == "meal_log":
-                local_today = today or datetime.now(ZoneInfo(config["timezone"])).date().isoformat()
-                result[kind] = parse_daily_log(sheet_grid(token, cfg["spreadsheet_id"], selected), cfg["nutrition_columns"], local_today,
-                                              cfg.get("separator_color_rgb", [74, 134, 232]))
-            elif kind == "body":
-                # The Body tab is optional and may not exist yet; never let it block the food sync.
-                try:
-                    values = iso_dates(sheet_values(token, cfg["spreadsheet_id"], selected, "SERIAL_NUMBER"), cfg["body_columns"]["date"])
-                    result[kind] = parse_table(values, cfg[kind + "_columns"], kind) if len(values) > 1 else []
-                except (APIError, ValueError) as exc:
-                    hint = " (open the app's Body tab once to create it)" if "HTTP 400" in str(exc) else ""
-                    result.setdefault("_warnings", []).append(f"Body tab not read: {exc}{hint}")
-            else:
-                result[kind] = parse_table(sheet_values(token, cfg["spreadsheet_id"], selected), cfg[kind + "_columns"], kind)
-    return result
 
 
-def iso_dates(values, date_label):
-    """Turn Sheets date serials in the date column into YYYY-MM-DD text."""
-    if not values or date_label not in [str(v).strip() for v in values[0]]:
-        return values
-    index = [str(v).strip() for v in values[0]].index(date_label)
-    out = [values[0]]
-    for row in values[1:]:
-        row = list(row)
-        if index < len(row) and isinstance(row[index], (int, float)) and not isinstance(row[index], bool):
-            row[index] = (date(1899, 12, 30) + timedelta(days=int(row[index]))).isoformat()
-        out.append(row)
-    return out
 
 
 def civil(day):

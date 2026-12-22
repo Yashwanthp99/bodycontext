@@ -1,6 +1,0 @@
-# Optional Google sign-in and local dashboard; core demo/tests use Python stdlib.
-google-auth-oauthlib>=1.2,<2
-google-auth>=2.29,<3
-requests>=2.31,<3
-streamlit>=1.64,<2
-tzdata>=2024.1

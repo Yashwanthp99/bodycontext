@@ -1,68 +1,61 @@
 #!/usr/bin/env bash
-# Deploy BodyContext to Google Cloud Run. Safe to re-run: later runs just update the app.
-# Usage: PROJECT_ID=my-project ALLOWED_EMAILS=me@gmail.com OPENAI_MODEL=<model-id> ./deploy/deploy.sh
+# Deploy the BodyContext API (Play Store version) to its own Google Cloud project. Safe to re-run.
+# Usage:
+#   PROJECT_ID=bodycontext-public GOOGLE_WEB_CLIENT_ID=xxx.apps.googleusercontent.com \
+#   CONTACT_EMAIL=support@yourdomain OPENAI_MODEL=<vision model id> ./deploy/deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-: "${PROJECT_ID:?Set PROJECT_ID (your Google Cloud project, the one with the Health + Sheets APIs)}"
-: "${ALLOWED_EMAILS:?Set ALLOWED_EMAILS (Google account(s) allowed to sign in, comma-separated)}"
+: "${PROJECT_ID:?Set PROJECT_ID (a NEW project, not the one the personal app uses)}"
+: "${GOOGLE_WEB_CLIENT_ID:?Set GOOGLE_WEB_CLIENT_ID (OAuth client of type Web application)}"
+: "${CONTACT_EMAIL:?Set CONTACT_EMAIL (shown on the privacy and delete-account pages)}"
 : "${OPENAI_MODEL:?Set OPENAI_MODEL (a vision-capable OpenAI model id)}"
-REGION="${REGION:-us-west1}"          # us-west1/us-central1/us-east1 keep Cloud Storage in the free tier
-SERVICE="${SERVICE:-bodycontext}"
-BUCKET="${BUCKET:-${PROJECT_ID}-bodycontext-state}"
-SA="bodycontext-run@${PROJECT_ID}.iam.gserviceaccount.com"
-
-[ -f config.json ] || { echo "config.json missing (copy config.example.json and fill it in)"; exit 1; }
-[ -f private/google_oauth_client.json ] || { echo "private/google_oauth_client.json missing (download it from Google Cloud > Credentials)"; exit 1; }
-grep -q YOUR_SPREADSHEET_ID config.json && { echo "Put your real spreadsheet_id in config.json first"; exit 1; }
+REGION="${REGION:-us-west1}"
+SERVICE="${SERVICE:-bodycontext-api}"
+AI_DAILY_LIMIT="${AI_DAILY_LIMIT:-20}"
+SA="bodycontext-api@${PROJECT_ID}.iam.gserviceaccount.com"
 
 gcloud config set project "$PROJECT_ID" >/dev/null
-PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
-BASE_URL="https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app"
-
 echo "→ Enabling services"
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
-  secretmanager.googleapis.com storage.googleapis.com --quiet
+  secretmanager.googleapis.com firestore.googleapis.com health.googleapis.com --quiet
 
-echo "→ Private bucket for the database and Google tokens"
-gcloud storage buckets describe "gs://$BUCKET" >/dev/null 2>&1 || \
-  gcloud storage buckets create "gs://$BUCKET" --location="$REGION" --uniform-bucket-level-access --public-access-prevention
+echo "→ Firestore database (native mode)"
+gcloud firestore databases describe --database="(default)" >/dev/null 2>&1 || \
+  gcloud firestore databases create --database="(default)" --location="$REGION" --type=firestore-native --quiet
 
-echo "→ Service account the app runs as (only gets this bucket + its secrets)"
+echo "→ Service account (Firestore + its own secrets only)"
 gcloud iam service-accounts describe "$SA" >/dev/null 2>&1 || \
-  gcloud iam service-accounts create bodycontext-run --display-name="BodyContext app"
-gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$SA" --role=roles/storage.objectAdmin --quiet >/dev/null
+  gcloud iam service-accounts create bodycontext-api --display-name="BodyContext API"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$SA" --role=roles/datastore.user --quiet >/dev/null
 
-put_secret() {  # name, file
-  gcloud secrets describe "$1" >/dev/null 2>&1 || gcloud secrets create "$1" --replication-policy=automatic --quiet
-  # Only add a new version when the content changed (Secret Manager's free tier covers 6 versions).
-  if ! gcloud secrets versions access latest --secret="$1" 2>/dev/null | cmp -s - "$2"; then
-    gcloud secrets versions add "$1" --data-file="$2" --quiet >/dev/null
-    for old in $(gcloud secrets versions list "$1" --filter='state=ENABLED' --format='value(name)' --sort-by=~createTime | tail -n +2); do
-      gcloud secrets versions destroy "$old" --secret="$1" --quiet >/dev/null
-    done
+random_value() { python3 -c 'import base64,os,sys;sys.stdout.write(base64.urlsafe_b64encode(os.urandom(32)).decode())'; }
+ask_hidden() { local v; read -rsp "$1 (hidden): " v </dev/tty; echo >/dev/tty; printf %s "$v"; }
+new_secret() {  # name, function that prints the value; never overwrites an existing secret
+  if ! gcloud secrets describe "$1" >/dev/null 2>&1; then
+    gcloud secrets create "$1" --replication-policy=automatic --quiet
+    local tmp; tmp=$(mktemp); "${@:2}" > "$tmp"; gcloud secrets versions add "$1" --data-file="$tmp" --quiet >/dev/null; rm -f "$tmp"
   fi
   gcloud secrets add-iam-policy-binding "$1" --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor --quiet >/dev/null
 }
 echo "→ Secrets"
-put_secret bodycontext-config config.json
-put_secret bodycontext-oauth-client private/google_oauth_client.json
-if ! gcloud secrets describe bodycontext-session >/dev/null 2>&1; then
-  tmp=$(mktemp); python3 -c "import secrets;print(secrets.token_urlsafe(48),end='')" > "$tmp"; put_secret bodycontext-session "$tmp"; rm -f "$tmp"
-fi
-if ! gcloud secrets describe bodycontext-openai >/dev/null 2>&1; then
-  read -rsp "OpenAI API key (input hidden): " KEY; echo
-  tmp=$(mktemp); printf '%s' "$KEY" > "$tmp"; put_secret bodycontext-openai "$tmp"; rm -f "$tmp"; unset KEY
-fi
+new_secret bodycontext-session random_value
+# Fernet key (32 random bytes, url-safe base64) for Google Health refresh tokens.
+# Losing it means every user reconnects Fitbit once; it never leaves Secret Manager.
+new_secret bodycontext-token-key random_value
+new_secret bodycontext-openai ask_hidden "OpenAI API key"
+new_secret bodycontext-web-client-secret ask_hidden "OAuth web client secret"
 
-echo "→ Building and deploying (first build takes a few minutes)"
+echo "→ Building and deploying"
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --service-account "$SA" \
-  --allow-unauthenticated --max-instances 1 --min-instances 0 --memory 512Mi --cpu 1 --timeout 120 \
-  --set-env-vars "BASE_URL=$BASE_URL,ALLOWED_EMAILS=$ALLOWED_EMAILS,OPENAI_MODEL=$OPENAI_MODEL,STATE_BUCKET=$BUCKET,BODYCONTEXT_CONFIG=/secrets/config/config.json,OAUTH_CLIENT_FILE=/secrets/oauth/client.json" \
-  --set-secrets "/secrets/config/config.json=bodycontext-config:latest,/secrets/oauth/client.json=bodycontext-oauth-client:latest,SESSION_SECRET=bodycontext-session:latest,OPENAI_API_KEY=bodycontext-openai:latest" \
+  --allow-unauthenticated --max-instances 3 --min-instances 0 --memory 512Mi --cpu 1 --timeout 120 \
+  --set-env-vars "DB=firestore,GOOGLE_CLIENT_IDS=$GOOGLE_WEB_CLIENT_ID,GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID,CONTACT_EMAIL=$CONTACT_EMAIL,OPENAI_MODEL=$OPENAI_MODEL,AI_DAILY_LIMIT=$AI_DAILY_LIMIT" \
+  --set-secrets "SESSION_SECRET=bodycontext-session:latest,TOKEN_KEY=bodycontext-token-key:latest,OPENAI_API_KEY=bodycontext-openai:latest,GOOGLE_WEB_CLIENT_SECRET=bodycontext-web-client-secret:latest" \
   --quiet
 
+URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
 echo
-echo "Done. App: $BASE_URL"
-echo "Make sure this redirect URI is on your OAuth client (Google Cloud > APIs & Services > Credentials):"
-echo "  $BASE_URL/oauth/callback"
+echo "Done. API: $URL"
+echo "Privacy policy URL for Play Console:   $URL/privacy"
+echo "Account deletion URL for Play Console: $URL/delete-account"
+echo "Put the API URL in android/local.properties as bodycontext.apiUrl=$URL"

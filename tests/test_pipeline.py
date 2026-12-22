@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from bodycontext.core import Store, parse_table, report
 from bodycontext.connectors import APIError, civil, fetch_health, pages
-from bodycontext.coach import ask, evidence_for_model
+from bodycontext.coach import ask
 
 
 HEADER = ["date", "kcal", "protein_g", "carbs_g", "fat_g", "complete"]
@@ -167,20 +167,3 @@ class HealthTokenAndSleepDateTests(unittest.TestCase):
         self.assertEqual(local_end_date({"endTime": "2026-12-19T16:01:00Z", "endUtcOffset": "-28800s"}), "2026-12-19")
         self.assertEqual(local_end_date({"endTime": "2026-12-19T03:00:00Z", "endUtcOffset": "-28800s"}), "2026-12-18")
         self.assertEqual(local_end_date({"civilEndTime": {"date": {"year": 2026, "month": 1, "day": 2}}}), "2026-01-02")
-
-    def test_health_token_narrowed_from_shared_login(self):
-        from bodycontext.connectors import ACTIVITY_SCOPE, SHEETS_SCOPE, access_token
-        with tempfile.TemporaryDirectory() as tmp:
-            info = {"token": "combined", "refresh_token": "r", "client_id": "c", "client_secret": "s",
-                    "token_uri": "https://oauth2.googleapis.com/token", "scopes": [SHEETS_SCOPE, ACTIVITY_SCOPE, "openid"],
-                    "expiry": "2999-01-01T00:00:00Z"}
-            Path(tmp, "health_token.json").write_text(json.dumps(info))
-            cfg = {"private_dir": tmp, "health": {"sleep_enabled": False}}
-
-            def fake_refresh(creds, _request):
-                creds.token = "narrow"
-            with patch("google.oauth2.credentials.Credentials.refresh", autospec=True, side_effect=fake_refresh) as refresh:
-                self.assertEqual(access_token(cfg, "health"), "narrow")
-                self.assertEqual(access_token(cfg, "health"), "narrow")  # stored narrowed token is reused
-                self.assertEqual(refresh.call_count, 1)
-            self.assertEqual(json.loads(Path(tmp, "health_token.json").read_text())["scopes"], [ACTIVITY_SCOPE])
