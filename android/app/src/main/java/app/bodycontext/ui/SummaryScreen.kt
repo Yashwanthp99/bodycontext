@@ -1,5 +1,9 @@
 package app.bodycontext.ui
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -112,6 +116,7 @@ fun SummaryScreen(model: AppModel) {
             item {
                 SectionCard(title = "By meal") {
                     if (parts.isEmpty()) Muted("Nothing logged for this day yet. Add food on the Log tab and it's broken down here.")
+                    else MealDonut(parts, kcal, model.activeDate)
                     parts.forEachIndexed { i, m ->
                         val open = m.name in expanded
                         MealRow(m, kcal, open) { expanded = if (open) expanded - m.name else expanded + m.name }
@@ -161,6 +166,39 @@ fun SummaryScreen(model: AppModel) {
             }
         }
         SectionDots(listState, listOf(null, "By meal", "Calories", "Protein", "Carbs, fat & fiber", "Activity"))
+    }
+}
+
+/** One ring for the day's calories, a slice per meal (same colours as the strips), total in the middle. It draws itself in on each new day. */
+@Composable
+private fun MealDonut(parts: List<MealPart>, total: Double, date: String) {
+    val p = LocalPalette.current
+    val values = parts.map { it to it.sum { f -> f.kcal } }.filter { it.second > 0 }
+    if (total <= 0 || values.isEmpty()) return
+    val grow = remember(date) { Animatable(0f) }
+    LaunchedEffect(date) { grow.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+    Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(156.dp).semantics {
+            contentDescription = "Calories by meal: " + values.joinToString { (m, v) -> "${m.name} ${Logic.fmt(v / total * 100)} percent" }
+        }) {
+            val stroke = 22.dp.toPx()
+            val inset = stroke / 2
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            // Background track, then slices separated by a small gap.
+            drawArc(p.track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+            val gap = if (values.size > 1) 2.5f else 0f
+            var start = -90f
+            values.forEach { (m, v) ->
+                val sweep = (v / total * 360f).toFloat()
+                val shown = ((sweep - gap) * grow.value).coerceAtLeast(0.5f)
+                drawArc(m.color, start + gap / 2, shown, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+                start += sweep
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(Logic.fmt(total), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("kcal eaten", fontSize = 12.sp, color = p.muted)
+        }
     }
 }
 
