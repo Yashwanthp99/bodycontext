@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -79,7 +81,8 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 ) { padding ->
-                    Box(Modifier.padding(padding)) {
+                    // Shrink the screen above the keyboard so a focused text field scrolls into view instead of hiding under it.
+                    Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
                         if (!signedIn) SignInScreen(model) else when (tab) {
                             Tab.Log -> LogScreen(model)
                             Tab.Trends -> TrendsScreen(model)

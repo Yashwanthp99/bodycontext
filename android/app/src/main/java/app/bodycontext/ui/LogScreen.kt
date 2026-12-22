@@ -152,11 +152,15 @@ fun LogScreen(model: AppModel) {
                             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say what you ate")
                         runCatching { speech.launch(intent) }.onFailure { model.say("Voice input isn't available on this phone") }
-                    }, Modifier.weight(1f)) { Icon(Icons.Default.Mic, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Speak") }
+                    }, Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) {
+                        Icon(Icons.Default.Mic, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Speak", maxLines = 1, softWrap = false)
+                    }
                     OutlinedButton(onClick = {
                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) camera = true
                         else cameraPermission.launch(Manifest.permission.CAMERA)
-                    }, Modifier.weight(1f)) { Icon(Icons.Default.CameraAlt, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Camera") }
+                    }, Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) {
+                        Icon(Icons.Default.CameraAlt, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Camera", maxLines = 1, softWrap = false)
+                    }
                     OutlinedButton(onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
                         Icon(Icons.Default.PhotoLibrary, "Choose photo from gallery", Modifier.size(18.dp))
