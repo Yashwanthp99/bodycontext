@@ -1,5 +1,9 @@
 package app.bodycontext.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,8 +74,9 @@ fun ChatScreen(model: AppModel) {
             items(messages) { m ->
                 val mine = m.role == "user"
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
-                    Text(m.content, Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(16.dp))
-                        .background(if (mine) p.accent else p.surface2).padding(12.dp), color = if (mine) Color.White else p.ink)
+                    val bubble = Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(16.dp))
+                        .background(if (mine) p.accent else p.surface2).padding(12.dp)
+                    if (mine) Text(m.content, bubble, color = Color.White) else ChatAnswer(m.content, bubble)
                 }
             }
             if (busy == "Thinking…") item { Muted("Thinking…") }
@@ -84,5 +89,33 @@ fun ChatScreen(model: AppModel) {
                 else if (question.isNotBlank()) { model.ask(question.trim(), days.toInt()); question = "" }
             }, enabled = busy == null && question.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
         }
+    }
+}
+
+/** Shows an answer with the little formatting the assistant uses: **bold**, "- " bullets and paragraphs. */
+@Composable
+private fun ChatAnswer(text: String, modifier: Modifier) {
+    val p = LocalPalette.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        text.trim().lines().map { it.trimEnd() }.filter { it.isNotBlank() }.forEach { raw ->
+            val line = raw.trimStart().removePrefix("#").removePrefix("#").removePrefix("#").trimStart()
+            val bullet = Regex("^([-*•]|\\d+[.)])\\s+").find(line)
+            if (bullet != null) Row {
+                Text(if (bullet.value.first().isDigit()) bullet.value.trim() + " " else "•  ", color = p.muted)
+                Text(boldSpans(line.substring(bullet.value.length)), color = p.ink)
+            } else Text(boldSpans(line), color = p.ink)
+        }
+    }
+}
+
+private fun boldSpans(line: String) = buildAnnotatedString {
+    var rest = line
+    while (true) {
+        val start = rest.indexOf("**")
+        val end = if (start >= 0) rest.indexOf("**", start + 2) else -1
+        if (start < 0 || end < 0) { append(rest.replace("**", "")); break }
+        append(rest.substring(0, start))
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(rest.substring(start + 2, end)) }
+        rest = rest.substring(end + 2)
     }
 }
