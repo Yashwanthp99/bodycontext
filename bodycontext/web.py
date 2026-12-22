@@ -413,7 +413,7 @@ async def chat(request: Request):
 
 # ---------- public pages (Play Store listing needs these URLs) ----------
 
-@app.get("/healthz")
+@app.get("/health")  # /healthz is reserved by Cloud Run
 def healthz():
     return {"ok": True}
 
