@@ -5,7 +5,9 @@ OPTIONAL_NUTRIENTS = ("fiber_g", "sugar_g", "sodium_mg")
 NUMBER_FIELDS = MACROS + OPTIONAL_NUTRIENTS
 STATUSES = ("Consumed", "Planned", "Skipped")
 SOURCES = ("label", "estimate", "usual", "manual")
-DEFAULT_MEALS = ["Breakfast", "Lunch", "Dinner", "Snack"]
+from .meals import MEALS, normalize as normalize_meal
+
+DEFAULT_MEALS = MEALS
 
 
 def clean_item(item):
@@ -19,7 +21,7 @@ def clean_item(item):
     if status not in STATUSES:
         raise ValueError(f"Status must be one of {', '.join(STATUSES)}")
     out = {"food": food, "status": status,
-           "meal": str(item.get("meal") or "").strip()[:60],
+           "meal": normalize_meal(str(item.get("meal") or "")),
            "quantity": str(item.get("quantity") or "").strip()[:100]}
     for key in NUMBER_FIELDS:
         value = item.get(key)

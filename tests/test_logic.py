@@ -20,7 +20,7 @@ class UsualsTests(unittest.TestCase):
         out = usuals.build(rows, "2026-12-20")
         self.assertEqual([u["food"] for u in out][:2], ["Kirkland whey", "Pesarattu"])
         self.assertEqual({u["food"]: u["group"] for u in out},
-                         {"Kirkland whey": "Protein shake", "ON whey": "Protein shake", "Pesarattu": "Breakfast"})
+                         {"Kirkland whey": "Other", "ON whey": "Other", "Pesarattu": "Brunch"})
 
     def test_scaled_one_off_does_not_replace_usual_portion(self):
         once = clean_item({**entry(3, "2026-12-20", "Franco roti", quantity="2 × 2 rotis", kcal=640), "source": "usual", "factor": 2})
@@ -41,8 +41,8 @@ class UsualsTests(unittest.TestCase):
 
 class FoodItemTests(unittest.TestCase):
     def test_validation(self):
-        self.assertEqual(clean_item({"food": " Toast ", "kcal": "120.04", "protein_g": 4})["kcal"], 120.0)
-        self.assertEqual(clean_item({"food": "Water", "status": "planned"})["status"], "Planned")
+        self.assertEqual(clean_item({"food": " Toast ", "meal": "Breakfast", "kcal": "120.04", "protein_g": 4})["kcal"], 120.0)
+        self.assertEqual(clean_item({"food": "Water", "meal": "Lunch", "status": "planned"})["status"], "Planned")
         for bad in ({"food": ""}, {"food": "x", "kcal": -1, "protein_g": 1}, {"food": "x", "kcal": 10},
                     {"food": "x", "kcal": "abc", "protein_g": 1}, {"food": "x", "status": "eaten", "kcal": 1, "protein_g": 1}, "nope"):
             with self.assertRaises(ValueError):
@@ -93,3 +93,27 @@ class BodyCompositionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MealTests(unittest.TestCase):
+    def test_clear_names_map_directly(self):
+        from bodycontext.meals import canonical
+        cases = {"breakfast": "Breakfast", "Breakfast / Beverage": "Breakfast", "Breakfast / Brunch": "Brunch",
+                 "Late-night snack": "Night snack", "Lunch side": "Lunch", "Dinner / Oil": "Dinner", "Planned dinner": "Dinner",
+                 "Morning snack": "Morning snack", "Evening": "Evening snack", "Snack": None, "Lunch + Dinner": None, "Beverage": None}
+        self.assertEqual({k: canonical(k) for k in cases}, cases)
+
+    def test_vague_names_are_placed_by_position(self):
+        from bodycontext.meals import assign_day
+        day = ["Beverage", "Snack", "Lunch", "Lunch", "Snack", "Supplement", "Snack", "Dinner", "Dessert"]
+        self.assertEqual(assign_day(day), ["Morning snack", "Morning snack", "Lunch", "Lunch", "Evening snack",
+                                           "Evening snack", "Evening snack", "Dinner", "Night snack"])
+        self.assertEqual(assign_day(["Beverage", "Breakfast", "Breakfast", "Snack", "Meal", "Dinner side", "Dinner"]),
+                         ["Breakfast", "Breakfast", "Breakfast", "Morning snack", "Lunch", "Dinner", "Dinner"])
+        self.assertEqual(assign_day(["Lunch", "Meal / Side", "Lunch + Dinner"]), ["Lunch", "Lunch", "Dinner"])
+
+    def test_new_entries_must_use_a_known_meal(self):
+        from bodycontext.foods import clean_item
+        self.assertEqual(clean_item({"food": "Tea", "meal": "evening snack", "kcal": 5, "protein_g": 0})["meal"], "Evening snack")
+        with self.assertRaises(ValueError):
+            clean_item({"food": "Tea", "meal": "Beverage", "kcal": 5, "protein_g": 0})

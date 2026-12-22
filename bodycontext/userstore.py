@@ -159,12 +159,7 @@ class UserData:
             self.db.set(self.root + ("days", day), {"finished": bool(finished)}, merge=True)
 
     def meal_names(self, today):
-        since = (date.fromisoformat(today) - timedelta(days=60)).isoformat()
-        seen = []
-        for m in self.meals(since, None):
-            if m.get("meal") and m["meal"] not in seen:
-                seen.append(m["meal"])
-        return seen + [m for m in DEFAULT_MEALS if m not in seen]
+        return list(DEFAULT_MEALS)
 
     # ---------- body ----------
     def body(self, start=None, end=None):

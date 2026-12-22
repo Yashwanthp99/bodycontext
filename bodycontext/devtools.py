@@ -8,9 +8,9 @@ FOODS = [  # (meal, food, quantity, kcal, protein, carbs, fat)
     ("Breakfast", "Oats with milk", "60 g oats", 340, 15, 52, 8),
     ("Lunch", "Chicken rice bowl", "1 bowl", 620, 42, 70, 16),
     ("Lunch", "Paneer wrap", "1 wrap", 540, 28, 48, 24),
-    ("Snack", "Apple", "1 medium", 95, 0.5, 25, 0.3),
-    ("Snack", "Almonds", "30 g", 175, 6, 6, 15),
-    ("Protein shake", "Whey protein shake", "1 scoop + water", 120, 24, 3, 1.5),
+    ("Evening snack", "Apple", "1 medium", 95, 0.5, 25, 0.3),
+    ("Morning snack", "Almonds", "30 g", 175, 6, 6, 15),
+    ("Evening snack", "Whey protein shake", "1 scoop + water", 120, 24, 3, 1.5),
     ("Dinner", "Dal and rice", "1 plate", 520, 20, 85, 10),
     ("Dinner", "Salmon with potatoes", "1 plate", 610, 40, 45, 26),
 ]
@@ -29,7 +29,7 @@ def seed(user, today, days=90):
         for f in FOODS:
             by_meal.setdefault(f[0], []).append(f)
         picks = [rng.choice(by_meal[m]) for m in ("Breakfast", "Lunch", "Dinner")]
-        picks += [f for f in by_meal["Protein shake"] + by_meal["Snack"] if rng.random() < 0.6]
+        picks += [f for f in by_meal["Morning snack"] + by_meal["Evening snack"] if rng.random() < 0.6]
         if rng.random() < 0.5:
             picks.append(rng.choice(by_meal["Lunch"] + by_meal["Dinner"]))
         user.add_meals(day, [{"meal": m, "food": f, "quantity": q, "status": "Consumed", "kcal": k, "protein_g": p,

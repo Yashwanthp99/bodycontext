@@ -14,14 +14,17 @@ class LogicTest {
 
     @Test fun quickPicksTakeTwoPerMealCurrentMealFirst() {
         val all = listOf(u("Oats", "Breakfast"), u("Eggs", "Breakfast"), u("Toast", "Breakfast"),
-            u("Rice", "Lunch"), u("Dal", "Lunch"), u("Shake", "Protein shake"), u("Old", "Dinner", score = 0.1))
+            u("Rice", "Lunch"), u("Dal", "Lunch"), u("Shake", "Evening snack"), u("Old", "Dinner", score = 0.1))
         val picks = Logic.quickPicks(all, now = "Lunch").map { it.food }
         assertEquals(listOf("Rice", "Dal", "Oats", "Eggs", "Toast", "Shake"), picks)
         assertEquals(4, Logic.quickPicks(all, now = "Lunch", max = 4).size)
     }
 
     @Test fun guessMealUsesUsersOwnNames() {
-        assertEquals("Breakfast / Brunch", Logic.guessMeal(listOf("Lunch", "Breakfast / Brunch"), LocalTime.of(8, 0)))
+        assertEquals("Breakfast", Logic.guessMeal(Logic.MEALS, LocalTime.of(8, 0)))
+        assertEquals("Morning snack", Logic.guessMeal(Logic.MEALS, LocalTime.of(11, 0)))
+        assertEquals("Evening snack", Logic.guessMeal(Logic.MEALS, LocalTime.of(16, 30)))
+        assertEquals("Night snack", Logic.guessMeal(Logic.MEALS, LocalTime.of(23, 15)))
         assertEquals("Dinner", Logic.guessMeal(emptyList(), LocalTime.of(20, 0)))
     }
 

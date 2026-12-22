@@ -67,14 +67,15 @@ private class MealPart(val name: String, val color: Color, val items: List<FoodI
     fun sum(pick: (FoodItem) -> Double?) = items.sumOf { pick(it) ?: 0.0 }
 }
 
-private val KNOWN_MEALS = listOf("Breakfast", "Lunch", "Dinner", "Snack")
+private val KNOWN_MEALS = app.bodycontext.data.Logic.MEALS
 
 /** Fixed colour per meal so Breakfast is always the same amber, on every strip and every day. */
 @Composable
 private fun mealColors(): List<Color> = if (isSystemInDarkTheme())
-    listOf(Color(0xFFF0B04A), Color(0xFFA08BEA), Color(0xFF4FC0D0), Color(0xFFE883B0), Color(0xFFB9A27A), Color(0xFF9AA8BC), Color(0xFFA9A7A0))
+    // Breakfast, Brunch, Morning snack, Lunch, Evening snack, Dinner, Night snack, other
+    listOf(Color(0xFFF0B04A), Color(0xFFF08A6C), Color(0xFFD4C25A), Color(0xFFA08BEA), Color(0xFFE883B0), Color(0xFF4FC0D0), Color(0xFF9AA8BC), Color(0xFFA9A7A0))
 else
-    listOf(Color(0xFFD9911C), Color(0xFF7A5CCF), Color(0xFF1E95A8), Color(0xFFD0578F), Color(0xFF8E6E3B), Color(0xFF5F6F86), Color(0xFF8C8A84))
+    listOf(Color(0xFFD9911C), Color(0xFFDD6B47), Color(0xFFA8961C), Color(0xFF7A5CCF), Color(0xFFD0578F), Color(0xFF1E95A8), Color(0xFF5F6F86), Color(0xFF8C8A84))
 
 @Composable
 private fun mealParts(entries: List<FoodItem>): List<MealPart> {

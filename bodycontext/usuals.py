@@ -9,6 +9,7 @@ from collections import Counter
 from datetime import date
 
 from .foods import NUMBER_FIELDS
+from .meals import canonical
 
 
 def key(name):
@@ -16,18 +17,12 @@ def key(name):
     return " ".join(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words)
 
 
-ALIASES = {"supplement": "Protein shake", "protein shake": "Protein shake", "shake": "Protein shake",
-           "dinner side": "Dinner", "dessert": "Snack", "snacks": "Snack", "drink": "Beverage", "drinks": "Beverage",
-           "meal": "Other", "brunch": "Breakfast"}
 HALF_LIFE_DAYS = 7  # something you ate a week ago counts half as much as today
 
 
 def group_of(meal):
-    """'Breakfast / Brunch' -> 'Breakfast', 'Supplement' -> 'Protein shake', '' -> 'Other'."""
-    first = re.split(r"[/,&+]", meal or "")[0].strip().lower()
-    if not first:
-        return "Other"
-    return ALIASES.get(first, first[:1].upper() + first[1:])
+    """The fixed meal this entry belongs to ('Morning snack', 'Dinner'...); vague or empty -> 'Other'."""
+    return canonical(meal) or "Other"
 
 
 def build(entries, today, limit=80):
