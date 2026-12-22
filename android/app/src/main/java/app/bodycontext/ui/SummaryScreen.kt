@@ -1,5 +1,22 @@
 package app.bodycontext.ui
 
+import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,9 +68,9 @@ private val KNOWN_MEALS = listOf("Breakfast", "Lunch", "Dinner", "Snack")
 /** Fixed colour per meal so Breakfast is always the same amber, on every strip and every day. */
 @Composable
 private fun mealColors(): List<Color> = if (isSystemInDarkTheme())
-    listOf(Color(0xFFF0B04A), Color(0xFFA08BEA), Color(0xFF4FC0D0), Color(0xFFE883B0), Color(0xFFB9A27A), Color(0xFFA9A7A0))
+    listOf(Color(0xFFF0B04A), Color(0xFFA08BEA), Color(0xFF4FC0D0), Color(0xFFE883B0), Color(0xFFB9A27A), Color(0xFF9AA8BC), Color(0xFFA9A7A0))
 else
-    listOf(Color(0xFFD9911C), Color(0xFF7A5CCF), Color(0xFF1E95A8), Color(0xFFD0578F), Color(0xFF8E6E3B), Color(0xFF8C8A84))
+    listOf(Color(0xFFD9911C), Color(0xFF7A5CCF), Color(0xFF1E95A8), Color(0xFFD0578F), Color(0xFF8E6E3B), Color(0xFF5F6F86), Color(0xFF8C8A84))
 
 @Composable
 private fun mealParts(entries: List<FoodItem>): List<MealPart> {
@@ -80,6 +97,8 @@ fun SummaryScreen(model: AppModel) {
     val parts = mealParts(day?.entries.orEmpty())
     val goal = day?.goal ?: model.settings.goal
     val isToday = model.activeDate == model.todayIso
+    // Which meals are opened in "By meal"; starts closed again when you switch days.
+    var expanded by remember(model.activeDate) { mutableStateOf(setOf<String>()) }
     fun total(pick: (FoodItem) -> Double?) = parts.sumOf { it.sum(pick) }
     val kcal = total { it.kcal }
     val protein = total { it.protein_g }
@@ -94,20 +113,8 @@ fun SummaryScreen(model: AppModel) {
                 SectionCard(title = "By meal") {
                     if (parts.isEmpty()) Muted("Nothing logged for this day yet. Add food on the Log tab and it's broken down here.")
                     parts.forEachIndexed { i, m ->
-                        val mk = m.sum { it.kcal }
-                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Dot(m.color, 12.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(m.name, fontWeight = FontWeight.SemiBold)
-                                Muted("${m.items.size} item${if (m.items.size == 1) "" else "s"}" +
-                                    (if (kcal > 0) " · ${Logic.fmt(mk / kcal * 100)}% of calories" else ""))
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("${Logic.fmt(mk)} kcal", fontWeight = FontWeight.SemiBold)
-                                Muted("${Logic.fmt(m.sum { it.protein_g })} g protein")
-                            }
-                        }
+                        val open = m.name in expanded
+                        MealRow(m, kcal, open) { expanded = if (open) expanded - m.name else expanded + m.name }
                         if (i < parts.lastIndex) HorizontalDivider()
                     }
                 }
@@ -157,6 +164,51 @@ fun SummaryScreen(model: AppModel) {
     }
 }
 
+/** A meal line that opens with a push-down animation to list what was eaten, and closes on a second tap. */
+@Composable
+private fun MealRow(m: MealPart, dayKcal: Double, open: Boolean, onToggle: () -> Unit) {
+    val p = LocalPalette.current
+    val mk = m.sum { it.kcal }
+    val turn by animateFloatAsState(if (open) 180f else 0f, tween(250), label = "chevron")
+    Column(Modifier.fillMaxWidth().animateContentSize(tween(250))) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .clickable(onClickLabel = if (open) "Hide items" else "Show items", onClick = onToggle)
+            .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Dot(m.color, 12.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(m.name, fontWeight = FontWeight.SemiBold)
+                Muted("${m.items.size} item${if (m.items.size == 1) "" else "s"}" +
+                    (if (dayKcal > 0) " · ${Logic.fmt(mk / dayKcal * 100)}% of calories" else ""))
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${Logic.fmt(mk)} kcal", fontWeight = FontWeight.SemiBold)
+                Muted("${Logic.fmt(m.sum { it.protein_g })} g protein")
+            }
+            Icon(Icons.Default.KeyboardArrowDown, null, Modifier.padding(start = 4.dp).size(22.dp).rotate(turn), tint = p.muted)
+        }
+        AnimatedVisibility(open, enter = expandVertically(tween(250)) + fadeIn(tween(250)),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(150))) {
+            Column(Modifier.fillMaxWidth().padding(start = 22.dp, bottom = 8.dp).clip(RoundedCornerShape(10.dp)).background(p.surface2)
+                .padding(horizontal = 12.dp, vertical = 4.dp)) {
+                m.items.forEachIndexed { j, item ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(item.food, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            item.quantity?.takeIf { it.isNotBlank() }?.let { Muted(it, maxLines = 1) }
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("${Logic.fmt(item.kcal)} kcal", fontSize = 13.sp)
+                            Muted("${Logic.fmt1(item.protein_g)} g P")
+                        }
+                    }
+                    if (j < m.items.lastIndex) HorizontalDivider(color = p.track)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun Dot(color: Color, size: androidx.compose.ui.unit.Dp = 8.dp) =
     Box(Modifier.size(size).clip(CircleShape).background(color))
@@ -185,7 +237,7 @@ private fun MealStrip(parts: List<MealPart>, total: Double, unit: String, pick: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Dot(m.color)
                 Spacer(Modifier.width(4.dp))
-                Text("${m.name} ${Logic.fmt(v)}", fontSize = 12.sp, color = p.muted)
+                Text("${m.name} ${Logic.fmt(v / total * 100)}%", fontSize = 12.sp, color = p.muted)
             }
         }
     }
