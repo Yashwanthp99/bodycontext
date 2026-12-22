@@ -14,19 +14,33 @@ val local = Properties().apply {
 }
 fun localProp(name: String, default: String) = (local.getProperty(name) ?: default).replace("\"", "")
 
+// Upload key for Play: keystore.properties (never committed) points at a keystore kept outside the repo.
+val keystore = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "app.bodycontext"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.bodycontext"
         minSdk = 28
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "API_URL", "\"${localProp("bodycontext.apiUrl", "https://example.invalid")}\"")
         buildConfigField("String", "WEB_CLIENT_ID", "\"${localProp("bodycontext.webClientId", "")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    signingConfigs {
+        if (keystore.getProperty("storeFile") != null) create("upload") {
+            storeFile = file(keystore.getProperty("storeFile"))
+            storePassword = keystore.getProperty("storePassword")
+            keyAlias = keystore.getProperty("keyAlias")
+            keyPassword = keystore.getProperty("keyPassword")
+        }
     }
     buildTypes {
         debug {
@@ -39,6 +53,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("boolean", "DEV_LOGIN", "false")
+            signingConfig = signingConfigs.findByName("upload")
         }
     }
     compileOptions {
