@@ -14,11 +14,16 @@ val local = Properties().apply {
 }
 fun localProp(name: String, default: String) = (local.getProperty(name) ?: default).replace("\"", "")
 
-// Upload key for Play: keystore.properties (never committed) points at a keystore kept outside the repo.
-val keystore = Properties().apply {
-    val f = rootProject.file("keystore.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
+// Upload key for Play. The keystore lives outside the project (~/BodyContext-keys/upload.jks) and its password
+// is read from the macOS Keychain item "bodycontext-upload-key" (or BODYCONTEXT_KEYSTORE_PASSWORD), only when a
+// release is being built. No password is ever stored in the project.
+val uploadKeystore = file(System.getenv("BODYCONTEXT_KEYSTORE") ?: "${System.getProperty("user.home")}/BodyContext-keys/upload.jks")
+val buildingRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+fun uploadKeyPassword(): String? = System.getenv("BODYCONTEXT_KEYSTORE_PASSWORD") ?: runCatching {
+    val p = ProcessBuilder("security", "find-generic-password", "-s", "bodycontext-upload-key", "-w")
+        .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+    p.inputStream.bufferedReader().readText().trim().takeIf { p.waitFor() == 0 && it.isNotEmpty() }
+}.getOrNull()
 
 android {
     namespace = "app.bodycontext"
@@ -35,11 +40,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
-        if (keystore.getProperty("storeFile") != null) create("upload") {
-            storeFile = file(keystore.getProperty("storeFile"))
-            storePassword = keystore.getProperty("storePassword")
-            keyAlias = keystore.getProperty("keyAlias")
-            keyPassword = keystore.getProperty("keyPassword")
+        val password = if (buildingRelease && uploadKeystore.exists()) uploadKeyPassword() else null
+        if (password != null) create("upload") {
+            storeFile = uploadKeystore
+            storePassword = password
+            keyAlias = "upload"
+            keyPassword = password
         }
     }
     buildTypes {
