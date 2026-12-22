@@ -1,0 +1,52 @@
+{
+  "timezone": "America/Los_Angeles",
+  "database": "data/live.sqlite",
+  "private_dir": "private",
+  "oauth_client_file": "private/google_oauth_client.json",
+  "goal": {
+    "mode": null,
+    "protein_g_min": null,
+    "protein_g_per_day": null,
+    "kcal_min": null,
+    "kcal_max": null,
+    "diet": null,
+    "note": "Set your goal: muscle gain, fat loss, or recomposition. kcal_min/kcal_max is your daily calorie range. No target is assumed.",
+    "steps_per_day": 10000
+  },
+  "health": {
+    "sleep_enabled": true
+  },
+  "sheets": {
+    "spreadsheet_id": "YOUR_SPREADSHEET_ID",
+    "nutrition_range": "'Daily Log'!A3:J",
+    "nutrition_columns": {
+      "date": "Date",
+      "food": "Food",
+      "status": "Status",
+      "kcal": "Calories",
+      "protein_g": "Protein (g)",
+      "carbs_g": "Carbs (g)",
+      "fat_g": "Fat (g)",
+      "meal": "Meal",
+      "quantity": "Quantity",
+      "fiber_g": "Fiber (g)",
+      "sugar_g": "Sugar (g)",
+      "sodium_mg": "Sodium (mg)",
+      "notes": "Notes"
+    },
+    "body_range": "'Body'!A:D",
+    "body_columns": {
+      "date": "date",
+      "weight_kg": "weight_kg",
+      "waist_cm": "waist_cm",
+      "body_fat_pct": "body_fat_pct"
+    },
+    "nutrition_input": "meal_log",
+    "separator_color_rgb": [
+      74,
+      134,
+      232
+    ],
+    "day_summary_columns": null
+  }
+}

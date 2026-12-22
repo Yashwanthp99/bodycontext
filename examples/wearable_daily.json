@@ -1,0 +1,164 @@
+[
+  {
+    "date": "2026-08-27",
+    "steps": 6200,
+    "total_burn_kcal": 2450,
+    "longest_sleep_hours": 6.4
+  },
+  {
+    "date": "2026-08-28",
+    "steps": 6841,
+    "total_burn_kcal": 2489,
+    "longest_sleep_hours": 6.59
+  },
+  {
+    "date": "2026-08-29",
+    "steps": 7482,
+    "total_burn_kcal": 2528,
+    "longest_sleep_hours": 6.78
+  },
+  {
+    "date": "2026-08-30",
+    "steps": 8123,
+    "total_burn_kcal": 2567,
+    "longest_sleep_hours": 6.97
+  },
+  {
+    "date": "2026-08-31",
+    "steps": 8764,
+    "total_burn_kcal": 2606,
+    "longest_sleep_hours": 7.16
+  },
+  {
+    "date": "2026-09-01",
+    "steps": 9405,
+    "total_burn_kcal": 2645,
+    "longest_sleep_hours": 7.35
+  },
+  {
+    "date": "2026-09-02",
+    "steps": 10046,
+    "total_burn_kcal": 2684,
+    "longest_sleep_hours": 7.54
+  },
+  {
+    "date": "2026-09-03",
+    "steps": 10687,
+    "total_burn_kcal": 2723,
+    "longest_sleep_hours": 7.73
+  },
+  {
+    "date": "2026-09-04",
+    "steps": 11328,
+    "total_burn_kcal": 2472,
+    "longest_sleep_hours": 7.92
+  },
+  {
+    "date": "2026-09-05",
+    "steps": 6669,
+    "total_burn_kcal": 2511,
+    "longest_sleep_hours": 6.51
+  },
+  {
+    "date": "2026-09-06",
+    "steps": 7310,
+    "total_burn_kcal": 2550,
+    "longest_sleep_hours": 6.7
+  },
+  {
+    "date": "2026-09-07",
+    "steps": 7951,
+    "total_burn_kcal": 2589,
+    "longest_sleep_hours": 6.89
+  },
+  {
+    "date": "2026-09-08",
+    "steps": 8592,
+    "total_burn_kcal": 2628,
+    "longest_sleep_hours": 7.08
+  },
+  {
+    "date": "2026-09-09",
+    "steps": 9233,
+    "total_burn_kcal": 2667,
+    "longest_sleep_hours": 7.27
+  },
+  {
+    "date": "2026-09-10",
+    "steps": 9874,
+    "total_burn_kcal": 2706,
+    "longest_sleep_hours": 7.46
+  },
+  {
+    "date": "2026-09-11",
+    "steps": 10515,
+    "total_burn_kcal": 2455,
+    "longest_sleep_hours": 7.65
+  },
+  {
+    "date": "2026-09-12",
+    "steps": 11156,
+    "total_burn_kcal": 2494,
+    "longest_sleep_hours": 7.84
+  },
+  {
+    "date": "2026-09-13",
+    "steps": 6497,
+    "total_burn_kcal": 2533,
+    "longest_sleep_hours": 6.43
+  },
+  {
+    "date": "2026-09-14",
+    "steps": 7138,
+    "total_burn_kcal": 2572,
+    "longest_sleep_hours": 6.62
+  },
+  {
+    "date": "2026-09-15",
+    "steps": 7779,
+    "total_burn_kcal": 2611,
+    "longest_sleep_hours": 6.81
+  },
+  {
+    "date": "2026-09-16",
+    "steps": 8420,
+    "total_burn_kcal": 2650,
+    "longest_sleep_hours": 7.0
+  },
+  {
+    "date": "2026-09-17",
+    "steps": 9061,
+    "total_burn_kcal": 2689,
+    "longest_sleep_hours": 7.19
+  },
+  {
+    "date": "2026-09-18",
+    "steps": 9702,
+    "total_burn_kcal": 2728,
+    "longest_sleep_hours": 7.38
+  },
+  {
+    "date": "2026-09-20",
+    "steps": 10984,
+    "total_burn_kcal": 2516,
+    "longest_sleep_hours": 7.76
+  },
+  {
+    "date": "2026-09-21",
+    "steps": 6325,
+    "total_burn_kcal": 2555,
+    "longest_sleep_hours": 7.95
+  },
+  {
+    "date": "2026-09-22",
+    "steps": 6966,
+    "total_burn_kcal": 2594,
+    "longest_sleep_hours": 6.54
+  },
+  {
+    "date": "2026-09-23",
+    "steps": 7607,
+    "total_burn_kcal": 2633,
+    "longest_sleep_hours": 6.73
+  }
+]
