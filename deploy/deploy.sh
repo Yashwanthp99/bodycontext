@@ -3,6 +3,7 @@
 # Usage:
 #   PROJECT_ID=bodycontext-public GOOGLE_WEB_CLIENT_ID=xxx.apps.googleusercontent.com \
 #   CONTACT_EMAIL=support@yourdomain OPENAI_MODEL=<vision model id> ./deploy/deploy.sh
+#   Optional: UNLIMITED_EMAILS=you@gmail.com (comma-separated accounts with no daily AI limit)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -49,7 +50,7 @@ new_secret bodycontext-web-client-secret ask_hidden "OAuth web client secret"
 echo "→ Building and deploying"
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --service-account "$SA" \
   --allow-unauthenticated --max-instances 3 --min-instances 0 --memory 512Mi --cpu 1 --timeout 120 \
-  --set-env-vars "DB=firestore,GOOGLE_CLIENT_IDS=$GOOGLE_WEB_CLIENT_ID,GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID,CONTACT_EMAIL=$CONTACT_EMAIL,OPENAI_MODEL=$OPENAI_MODEL,AI_DAILY_LIMIT=$AI_DAILY_LIMIT" \
+  --set-env-vars "^;^DB=firestore;FIRESTORE_PROJECT=$PROJECT_ID;GOOGLE_CLIENT_IDS=$GOOGLE_WEB_CLIENT_ID;GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID;CONTACT_EMAIL=$CONTACT_EMAIL;OPENAI_MODEL=$OPENAI_MODEL;AI_DAILY_LIMIT=$AI_DAILY_LIMIT;UNLIMITED_EMAILS=${UNLIMITED_EMAILS:-}" \
   --set-secrets "SESSION_SECRET=bodycontext-session:latest,TOKEN_KEY=bodycontext-token-key:latest,OPENAI_API_KEY=bodycontext-openai:latest,GOOGLE_WEB_CLIENT_SECRET=bodycontext-web-client-secret:latest" \
   --quiet
 
