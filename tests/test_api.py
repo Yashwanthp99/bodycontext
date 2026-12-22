@@ -154,3 +154,8 @@ class ApiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DevLoginTests(unittest.TestCase):
+    def test_dev_login_absent_unless_enabled(self):
+        self.assertEqual(TestClient(web.app).post("/v1/auth/dev", json={}).status_code, 404)

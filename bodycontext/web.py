@@ -431,3 +431,25 @@ def delete_account_page():
 def page(name):
     return ((PAGES / name).read_text().replace("{{CONTACT}}", os.getenv("CONTACT_EMAIL", "support@example.com"))
             .replace("{{UPDATED}}", os.getenv("PRIVACY_UPDATED", "2026-12-22")))
+
+
+# ---------- local development only ----------
+
+if os.getenv("DB") == "memory" and os.getenv("ALLOW_DEV_LOGIN") == "1":
+    from . import devtools
+
+    if os.getenv("FAKE_AI") == "1":
+        meal_ai.extract = devtools.fake_extract
+
+    @app.post("/v1/auth/dev")
+    async def dev_sign_in(request: Request):
+        data = await body_of(request)
+        email = str(data.get("email") or "dev@example.com").lower()[:80]
+        uid = "dev-" + "".join(c for c in email if c.isalnum())[:40]
+        user = UserData(DB, uid)
+        tz = check_timezone(data["timezone"]) if data.get("timezone") else None
+        new = user.create_or_touch(email, tz)
+        if new and data.get("seed"):
+            devtools.seed(user, today_for(user).isoformat())
+        return {"token": auth.issue_session(uid), "new_user": new, "email": email, "settings": user.settings(),
+                "health": health.status(user)}

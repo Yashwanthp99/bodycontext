@@ -1,0 +1,96 @@
+package app.bodycontext
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.bodycontext.ui.BodyContextTheme
+import app.bodycontext.ui.BodyScreen
+import app.bodycontext.ui.ChatScreen
+import app.bodycontext.ui.LogScreen
+import app.bodycontext.ui.SettingsScreen
+import app.bodycontext.ui.SignInScreen
+import app.bodycontext.ui.TrendsScreen
+
+private enum class Tab(val label: String, val icon: ImageVector) {
+    Log("Log", Icons.Default.Restaurant), Trends("Trends", Icons.Default.ShowChart), Body("Body", Icons.Default.AccessibilityNew),
+    Chat("Chat", Icons.AutoMirrored.Filled.Chat), Settings("Settings", Icons.Default.Settings)
+}
+
+class MainActivity : ComponentActivity() {
+    private val model: AppModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            BodyContextTheme {
+                val signedIn by model.signedIn.collectAsState()
+                val notice by model.notice.collectAsState()
+                val busy by model.busy.collectAsState()
+                val snackbar = remember { SnackbarHostState() }
+                var tab by rememberSaveable { mutableStateOf(Tab.Log) }
+                LaunchedEffect(notice) {
+                    val n = notice ?: return@LaunchedEffect
+                    val result = snackbar.showSnackbar(n.text, n.action, withDismissAction = n.action == null,
+                        duration = if (n.action != null) SnackbarDuration.Long else SnackbarDuration.Short)
+                    if (result == SnackbarResult.ActionPerformed) n.onAction?.invoke()
+                }
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    snackbarHost = { SnackbarHost(snackbar) },
+                    bottomBar = {
+                        if (signedIn) NavigationBar {
+                            Tab.entries.forEach { t ->
+                                NavigationBarItem(selected = tab == t, onClick = { tab = t; if (t == Tab.Settings) model.refreshMe() },
+                                    icon = { Icon(t.icon, null) }, label = { Text(t.label) })
+                            }
+                        }
+                    },
+                ) { padding ->
+                    Box(Modifier.padding(padding)) {
+                        if (!signedIn) SignInScreen(model) else when (tab) {
+                            Tab.Log -> LogScreen(model)
+                            Tab.Trends -> TrendsScreen(model)
+                            Tab.Body -> BodyScreen(model)
+                            Tab.Chat -> ChatScreen(model)
+                            Tab.Settings -> SettingsScreen(model)
+                        }
+                        if (busy != null && signedIn) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                    }
+                }
+            }
+        }
+    }
+}

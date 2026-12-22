@@ -119,7 +119,7 @@ def sync(user, today, force=False, history_from=None):
     """Refresh the last 30 days when stale, and older days once when a long range needs them. Returns warnings."""
     profile = user.profile() or {}
     health = profile.get("health")
-    if not health:
+    if not health or health.get("refresh_token") == "dev":
         return []
     problems = []
     scopes = health.get("scopes", [])
