@@ -40,7 +40,10 @@ fun SignInScreen(model: AppModel) {
             textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(28.dp))
         Button(onClick = {
-            model.signInWith { GoogleAuth.signIn(activity)?.let { model.api.signInGoogle(it) } }
+            model.signInWith {
+                GoogleAuth.signIn(activity)?.let { model.api.signInGoogle(it) }
+                    ?: null.also { model.say("Sign-in didn't finish. Try again, and if it keeps happening, email bodycontext.support@gmail.com.") }
+            }
         }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) { Text(if (busy != null) busy!! else "Continue with Google") }
         Spacer(Modifier.height(10.dp))
         Muted("You can connect Fitbit / Google Health after signing in.")
