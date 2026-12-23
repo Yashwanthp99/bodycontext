@@ -82,7 +82,8 @@ PRIVATE BY DESIGN
 
 ## Google sign-in and Google Health
 
-- **Android OAuth clients:** add one for the upload key's SHA-1 and one for the Play App Signing key's SHA-1. The second is in Play Console → Test and release → App integrity.
+- **Android OAuth clients:** add one for the upload key's SHA-1 and one for each Play App Signing SHA-1 (Protected with Play → Play Store protection → Play app signing).
+  - Play-installed builds were actually signed with a third certificate, `53:BE:E9:4D:B8:D1:33:17:49:87:45:0C:C8:44:02:25:D6:BF:E8:9F`, that the console didn't show. If sign-in silently does nothing, pull the installed APK (`adb shell pm path app.bodycontext`, then `adb pull`) and run `apksigner verify --print-certs` to get the real SHA-1.
 - **OAuth consent screen:**
   - **In "Testing":** only the listed test users (up to 100) can sign in. That's fine for internal and closed testing, but every tester's Google account must be added.
   - **For production:** publish the consent screen. The Google Health scopes need Google's OAuth verification, which may include a security assessment, so start it early because it can take weeks.
