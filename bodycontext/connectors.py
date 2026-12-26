@@ -21,14 +21,14 @@ class APIError(RuntimeError):
     pass
 
 
-def request_json(url, *, token, body=None, retry=True, method=None):
+def request_json(url, *, token, body=None, retry=True, method=None, timeout=45):
     data = json.dumps(body).encode() if body is not None else None
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
     if data is not None:
         headers["Content-Type"] = "application/json"
     for attempt in range(4 if retry else 1):
         try:
-            with urlopen(Request(url, data=data, headers=headers, method=method), timeout=45) as response:
+            with urlopen(Request(url, data=data, headers=headers, method=method), timeout=timeout) as response:
                 return json.load(response)
         except HTTPError as exc:
             if retry and exc.code in (429, 500, 502, 503, 504) and attempt < 3:
