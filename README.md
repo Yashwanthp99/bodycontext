@@ -370,10 +370,3 @@ All Android clients use package `app.bodycontext`. Each Android client holds exa
 | Cloud Run `/healthz` returns 404 | Reserved by Cloud Run; use `/health`. |
 | Server won't start: session secret error | `SESSION_SECRET` must be at least 32 characters. |
 
----
-
-## Roadmap / open items
-- [ ] Closed test: 12+ testers for 14 days, then apply for production.
-- [ ] Buy a domain and move the home page, privacy and deletion pages onto it; start OAuth verification for the Google Health scopes.
-- [ ] Switch the Play review account from the support inbox to a dedicated account.
-- [ ] Optional: native debug symbols for Play crash reports (needs the Android NDK).
