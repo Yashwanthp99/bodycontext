@@ -3,12 +3,12 @@ __pycache__/
 *.pyc
 .env
 config.json
-private/
-data/
+/private/
+/data/
 *.sqlite*
 *.log
 .streamlit/secrets.toml
-.gcloudignore
 gcp_client_secrets/
 .DS_Store
 .pytest_cache/
+.Rhistory
