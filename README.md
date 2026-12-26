@@ -23,7 +23,7 @@ This repository holds the whole product:
 9. [Live environment](#live-environment)
 10. [Privacy, security & cost guardrails](#privacy-security--cost-guardrails)
 11. [Troubleshooting](#troubleshooting)
-12. [Roadmap / open items](#roadmap--open-items)
+12. [License](#license)
 
 ---
 
@@ -370,3 +370,8 @@ All Android clients use package `app.bodycontext`. Each Android client holds exa
 | Cloud Run `/healthz` returns 404 | Reserved by Cloud Run; use `/health`. |
 | Server won't start: session secret error | `SESSION_SECRET` must be at least 32 characters. |
 
+---
+
+## License
+
+[MIT](LICENSE). The code is free to use, modify and share. The BodyContext name, icon and store assets identify this app; please don't publish a copy under the same name or icon.
