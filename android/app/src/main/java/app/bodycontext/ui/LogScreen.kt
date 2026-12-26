@@ -204,9 +204,7 @@ fun LogScreen(model: AppModel) {
                     DraftRow(d, onEdit = { draftEditing = i }, onRemove = { model.removeDraft(i) })
                     if (i < drafts.lastIndex) HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 }
-                val total = drafts.sumOf { it.kcal ?: 0.0 }
-                Muted("Total ${Logic.fmt(total)} kcal · ${Logic.fmt(drafts.sumOf { it.protein_g ?: 0.0 })} g protein · for ${Logic.shortDate(model.activeDate)}",
-                    Modifier.padding(top = 8.dp))
+                DraftTotal(drafts, dayKcal = day?.totals?.get("kcal") ?: 0.0, date = Logic.shortDate(model.activeDate))
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { model.drafts.value = emptyList() }, Modifier.weight(1f)) { Text("Discard") }
                     Button(onClick = { model.saveDrafts() }, enabled = busy == null && drafts.all { it.food.isNotBlank() }, modifier = Modifier.weight(2f)) {
@@ -511,5 +509,30 @@ private fun AllUsualsSheet(usuals: List<Usual>, drafts: List<FoodItem>, onAdd: (
                 HorizontalDivider()
             }
         }
+    }
+}
+
+
+/** The total of all drafts, set apart from the item rows so it never reads as the last item's calories. */
+@Composable
+private fun DraftTotal(drafts: List<FoodItem>, dayKcal: Double, date: String) {
+    val kcal = drafts.sumOf { it.kcal ?: 0.0 }
+    fun g(sel: (FoodItem) -> Double?) = Logic.fmt(drafts.sumOf { sel(it) ?: 0.0 })
+    val shape = RoundedCornerShape(12.dp)
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)
+        .background(MaterialTheme.colorScheme.primaryContainer, shape).padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("TOTAL · ${drafts.size} item${if (drafts.size == 1) "" else "s"}", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("${g { it.protein_g }} g protein · ${g { it.carbs_g }} g carbs · ${g { it.fat_g }} g fat", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+            }
+            Text("${Logic.fmt(kcal)} kcal", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        if (dayKcal > 0) Text("${date.replaceFirstChar { it.uppercase() }} will be ${Logic.fmt(dayKcal + kcal)} kcal after saving", fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f), modifier = Modifier.padding(top = 4.dp))
+        else Text("Adds to $date", fontSize = 12.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+            modifier = Modifier.padding(top = 4.dp))
     }
 }
