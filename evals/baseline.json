@@ -1,0 +1,107 @@
+{
+  "meta": {
+    "run_at": "2026-12-27T00:15:33+00:00",
+    "model": "gpt-5.4-mini",
+    "web_search": true,
+    "cases": 50,
+    "subset": false
+  },
+  "summary": {
+    "overall": {
+      "cases": 50,
+      "pass_rate": 100.0,
+      "kcal_mape": 1.1,
+      "kcal_median_ape": 0.0,
+      "kcal_within_tol": 100.0,
+      "protein_g_mape": 2.2,
+      "protein_g_median_ape": 0.0,
+      "protein_g_within_tol": 100.0,
+      "null_rate": 0.0,
+      "errors": 0,
+      "usual_reuse_rate": 100.0,
+      "refusal_accuracy": 100.0,
+      "latency_p50_s": 1.85,
+      "latency_p95_s": 7.02
+    },
+    "by_category": {
+      "branded": {
+        "cases": 10,
+        "pass_rate": 100.0,
+        "kcal_mape": 0.8,
+        "kcal_median_ape": 0.0,
+        "kcal_within_tol": 100.0,
+        "protein_g_mape": 4.1,
+        "protein_g_median_ape": 0.0,
+        "protein_g_within_tol": 100.0,
+        "null_rate": 0.0,
+        "errors": 0,
+        "latency_p50_s": 5.87,
+        "latency_p95_s": 9.27
+      },
+      "generic": {
+        "cases": 20,
+        "pass_rate": 100.0,
+        "kcal_mape": 0.6,
+        "kcal_median_ape": 0.0,
+        "kcal_within_tol": 100.0,
+        "protein_g_mape": 0.9,
+        "protein_g_median_ape": 0.0,
+        "protein_g_within_tol": 100.0,
+        "null_rate": 0.0,
+        "errors": 0,
+        "latency_p50_s": 1.68,
+        "latency_p95_s": 2.03
+      },
+      "indian": {
+        "cases": 3,
+        "pass_rate": 100.0,
+        "kcal_mape": 8.6,
+        "kcal_median_ape": 8.3,
+        "kcal_within_tol": 100.0,
+        "protein_g_mape": 13.7,
+        "protein_g_median_ape": 7.7,
+        "protein_g_within_tol": 100.0,
+        "null_rate": 0.0,
+        "errors": 0,
+        "latency_p50_s": 1.61,
+        "latency_p95_s": 1.92
+      },
+      "recipe": {
+        "cases": 8,
+        "pass_rate": 100.0,
+        "kcal_mape": 0.9,
+        "kcal_median_ape": 0.2,
+        "kcal_within_tol": 100.0,
+        "protein_g_mape": 0.9,
+        "protein_g_median_ape": 0.2,
+        "protein_g_within_tol": 100.0,
+        "null_rate": 0.0,
+        "errors": 0,
+        "latency_p50_s": 2.77,
+        "latency_p95_s": 3.65
+      },
+      "refusal": {
+        "cases": 4,
+        "pass_rate": 100.0,
+        "refusal_accuracy": 100.0,
+        "latency_p50_s": 1.21,
+        "latency_p95_s": 1.23
+      },
+      "usual": {
+        "cases": 5,
+        "pass_rate": 100.0,
+        "kcal_mape": 0.0,
+        "kcal_median_ape": 0.0,
+        "kcal_within_tol": 100.0,
+        "protein_g_mape": 0.0,
+        "protein_g_median_ape": 0.0,
+        "protein_g_within_tol": 100.0,
+        "null_rate": 0.0,
+        "errors": 0,
+        "usual_reuse_rate": 100.0,
+        "latency_p50_s": 1.68,
+        "latency_p95_s": 1.9
+      }
+    }
+  }
+}

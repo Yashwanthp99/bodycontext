@@ -12,3 +12,4 @@ gcp_client_secrets/
 .DS_Store
 .pytest_cache/
 .Rhistory
+evals/results/

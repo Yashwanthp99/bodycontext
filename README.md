@@ -113,6 +113,7 @@ bodycontext/                 Backend (FastAPI)
   devtools.py                Dev-only sample data + fake AI (never active in production)
   pages/                     privacy.html, delete-account.html (Play Console needs both URLs)
 tests/                       Backend tests (unittest)
+evals/                       AI eval harness: labelled foods, stress set, scoring, runner, baselines
 deploy/deploy.sh             One-command setup + deploy to a Google Cloud project
 Dockerfile, requirements-web.txt, .gcloudignore
 
@@ -157,6 +158,12 @@ TOKEN_KEY=$(.venv/bin/python -c "from cryptography.fernet import Fernet;print(Fe
 ```bash
 DB=memory .venv/bin/python -m unittest discover -s tests
 .venv/bin/python -m pyflakes bodycontext/*.py
+```
+
+### AI eval harness
+[`evals/`](evals/README.md) measures the AI food parser against **50 labelled foods** (USDA, published labels, computed recipes, usual-food reuse, refusals) plus a **long-context stress set** that reproduces a real production bug. Current results: **100 % pass, ~1–2 % calorie error, 0 % blank fields**. The pre-fix prompt scores **30 %** on the stress set with 57 % blank fields.
+```bash
+OPENAI_API_KEY=... OPENAI_MODEL=gpt-5.4-mini python -m evals.run_eval
 ```
 
 ### Environment variables (production)

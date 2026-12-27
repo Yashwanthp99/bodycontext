@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "run_at": "2026-12-27T00:17:56+00:00",
+    "model": "gpt-5.4-mini",
+    "web_search": true,
+    "cases": 10,
+    "subset": false
+  },
+  "summary": {
+    "overall": {
+      "cases": 10,
+      "pass_rate": 100.0,
+      "kcal_mape": 5.8,
+      "kcal_median_ape": 3.7,
+      "kcal_within_tol": 100.0,
+      "protein_g_mape": 8.2,
+      "protein_g_median_ape": 7.8,
+      "protein_g_within_tol": 100.0,
+      "null_rate": 0.0,
+      "errors": 0,
+      "latency_p50_s": 2.71,
+      "latency_p95_s": 5.49
+    },
+    "by_category": {
+      "stress": {
+        "cases": 10,
+        "pass_rate": 100.0,
+        "kcal_mape": 5.8,
+        "kcal_median_ape": 3.7,
+        "kcal_within_tol": 100.0,
+        "protein_g_mape": 8.2,
+        "protein_g_median_ape": 7.8,
+        "protein_g_within_tol": 100.0,
+        "null_rate": 0.0,
+        "errors": 0,
+        "latency_p50_s": 2.71,
+        "latency_p95_s": 5.49
+      }
+    }
+  }
+}
