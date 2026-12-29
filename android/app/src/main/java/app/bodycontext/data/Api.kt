@@ -95,9 +95,10 @@ class Api(context: Context, val session: Session, private val base: String = Bui
 
     // ---- food log
     suspend fun day(date: String?): DayView = get("/v1/day" + (date?.let { "?day=${enc(it)}" } ?: ""), "day-${date ?: "today"}.json")
-    suspend fun parse(text: String, image: String?, meals: List<String>): ParseResponse =
+    suspend fun parse(text: String, image: String?, meals: List<String>, drafts: List<FoodItem> = emptyList()): ParseResponse =
         post("/v1/log/parse", buildJsonObject {
             put("text", text); image?.let { put("image", it) }
+            if (drafts.isNotEmpty()) put("drafts", toJson(drafts))
             put("meals", JSON.encodeToJsonElement(serializer<List<String>>(), meals))
         })
     suspend fun save(date: String, items: List<FoodItem>): SaveResponse =

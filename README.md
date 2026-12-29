@@ -37,7 +37,8 @@ This repository holds the whole product:
   - **Camera** (in-app CameraX viewfinder) on a nutrition label, which reads the label and scales it to the servings eaten.
   - **Home recipes** ("ate 200 g paneer masala; batch had 400 g paneer, 2 tbsp oil…"): ingredients are itemised and the portion is computed from the batch.
   - **Enter manually.**
-- **Branded and restaurant foods** (Haldiram's, Trader Joe's, Chipotle…) are looked up on the web for their published nutrition. Generic foods are estimated directly, so they stay fast.
+- **Branded and restaurant foods** (Haldiram's, Trader Joe's, Chipotle…) are looked up on the web for their published nutrition. Generic foods are estimated directly, so they stay fast. Each looked-up item shows **where the numbers came from** (tappable source links, kept with the saved entry). Only pages the search actually returned are shown, so the model can't invent a link.
+- **Follow-up corrections.** While items wait in *Check before saving*, type or say a correction ("it was 2 packets", "the coke was diet", "the oil was only 1 tbsp", "remove the rice") and the AI updates those same drafts instead of adding new ones. Items you didn't mention come back exactly as they were, and changed ones are tagged *updated*.
 - **Check before saving**: drafts can be edited or removed. A highlighted **TOTAL** box shows the drafts' calories and macros and what the day will be after saving.
 - **Quick Add** learns the user's usual foods from their history and ranks them by recency and frequency. Tapping one adds a draft, with a confirmation, a green check and a ×n count.
 - **Logged list** grouped by meal: Breakfast, Brunch, Morning snack, Lunch, Evening snack, Dinner, Night snack. Each entry has edit, log again, move date and delete.

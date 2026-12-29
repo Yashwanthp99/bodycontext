@@ -5,6 +5,7 @@ OPTIONAL_NUTRIENTS = ("fiber_g", "sugar_g", "sodium_mg")
 NUMBER_FIELDS = MACROS + OPTIONAL_NUTRIENTS
 STATUSES = ("Consumed", "Planned", "Skipped")
 SOURCES = ("label", "estimate", "usual", "manual")
+from .meal_ai import clean_sources
 from .meals import MEALS, normalize as normalize_meal
 
 DEFAULT_MEALS = MEALS
@@ -39,6 +40,7 @@ def clean_item(item):
         raise ValueError(f"{food}: calories and protein are required for consumed food")
     out["notes"] = str(item.get("notes") or "").strip()[:400]
     out["source"] = item.get("source") if item.get("source") in SOURCES else "manual"
+    out["sources"] = clean_sources(item.get("sources"))  # pages the AI took the numbers from
     factor = item.get("factor")
     if out["source"] == "usual" and isinstance(factor, (int, float)) and factor not in (1, 1.0) and 0 < factor < 20:
         # Quick Add ranking keeps your normal portion; a one-off "× 2" mustn't redefine it.

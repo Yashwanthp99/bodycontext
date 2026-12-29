@@ -175,9 +175,9 @@ def export(request: Request):
     out = io.StringIO()
     writer = csv.writer(out)
     columns = ["date", "meal", "food", "quantity", "status", *NUMBER_FIELDS, "source", "notes"]
-    writer.writerow(columns)
+    writer.writerow(columns + ["sources"])
     for m in user.meals(None, None):
-        writer.writerow(["" if m.get(c) is None else m.get(c) for c in columns])
+        writer.writerow(["" if m.get(c) is None else m.get(c) for c in columns] + [" ".join(s["url"] for s in m.get("sources") or [])])
     writer.writerow([])
     writer.writerow(["date", *BODY_FIELDS])
     for day, b in sorted(user.body().items()):
@@ -239,7 +239,7 @@ def recent_for_prompt(user, today):
 
 
 def public_meal(m):
-    return {k: m.get(k) for k in ("id", "date", "meal", "food", "quantity", "status", "source", "notes", *NUMBER_FIELDS)}
+    return {k: m.get(k) for k in ("id", "date", "meal", "food", "quantity", "status", "source", "notes", "sources", *NUMBER_FIELDS)}
 
 
 @app.get("/v1/day")
@@ -265,13 +265,15 @@ async def parse_food(request: Request):
     user = current(request)
     data = await body_of(request)
     today = today_for(user)
-    text, image = str(data.get("text") or ""), data.get("image")
+    text, image, drafts = str(data.get("text") or ""), data.get("image"), data.get("drafts") or []
     if not text.strip() and not image:
         raise ValueError("Type, say, or photograph what you ate")
     meals = [str(m)[:60] for m in data.get("meals") or user.meal_names(today.isoformat())][:12]
+    meal_ai.clean_drafts(drafts)  # reject a bad request before it uses up an AI estimate
     left = spend_ai(user, today)
     items = meal_ai.extract(text, image, meals, user.settings().get("diet") or None,
-                            usuals.for_prompt(current_usuals(user, today.isoformat())), recent_for_prompt(user, today.isoformat()))
+                            usuals.for_prompt(current_usuals(user, today.isoformat())), recent_for_prompt(user, today.isoformat()),
+                            drafts=drafts)
     return {"items": items, "ai_left": left}
 
 

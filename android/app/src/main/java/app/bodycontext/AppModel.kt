@@ -124,12 +124,25 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         loadDay()
     }
 
+    /** With drafts waiting, the message can also correct them ("it was 2 packets"): the AI returns the whole new list. */
     fun estimate(text: String, image: String?, onDone: () -> Unit) = run("Estimating…") {
-        val r = api.parse(text, image, day.value?.meals.orEmpty())
+        val before = drafts.value
+        val r = api.parse(text, image, day.value?.meals.orEmpty(), before)
         aiLeft.value = r.ai_left
         val meal = Logic.guessMeal(day.value?.meals.orEmpty())
-        drafts.update { it + r.items.map { item -> item.copy(meal = item.meal?.takeIf { m -> m.isNotBlank() } ?: meal) } }
+        val items = r.items.map { item -> item.copy(meal = item.meal?.takeIf { m -> m.isNotBlank() } ?: meal) }
+        drafts.value = items
         onDone()
+        if (before.isNotEmpty()) {
+            // Untouched drafts come back exactly as sent, so they match one of `before`.
+            val changed = items.count { it.changed == true }
+            val kept = items.count { it.changed != true && before.any { b -> b.food == it.food && b.kcal == it.kcal } }
+            val added = items.size - changed - kept
+            val removed = (before.size - changed - kept).coerceAtLeast(0)
+            val parts = listOfNotNull("updated $changed".takeIf { changed > 0 }, "added $added".takeIf { added > 0 },
+                "removed $removed".takeIf { removed > 0 })
+            say(if (parts.isEmpty()) "No changes to your drafts" else parts.joinToString(", ").replaceFirstChar { it.uppercase() } + " — check before saving")
+        }
     }
 
     fun addDraft(item: FoodItem) = drafts.update { it + item }

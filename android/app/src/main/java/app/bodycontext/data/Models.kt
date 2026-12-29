@@ -48,7 +48,14 @@ data class FoodItem(
     val kcal: Double? = null, val protein_g: Double? = null, val carbs_g: Double? = null, val fat_g: Double? = null,
     val fiber_g: Double? = null, val sugar_g: Double? = null, val sodium_mg: Double? = null,
     val confidence: String? = null, val recipe: Recipe? = null, val factor: Double? = null,
+    /** Web pages the AI took the numbers from. */
+    val sources: List<Source>? = null,
+    /** Set on drafts the AI just corrected after a follow-up message. */
+    val changed: Boolean? = null,
 )
+
+@Serializable
+data class Source(val title: String = "", val url: String = "")
 
 @Serializable
 data class Usual(

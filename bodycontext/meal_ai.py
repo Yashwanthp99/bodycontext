@@ -5,6 +5,7 @@ written to the sheet until the user taps Save.
 """
 import json
 import os
+from urllib.parse import urlsplit
 
 from .connectors import APIError, request_json
 from .meals import MEALS
@@ -52,7 +53,22 @@ estimate those directly. If a search finds nothing reliable, estimate from simil
 Never invent a brand the user did not mention.
 confidence is high only for clearly readable labels or exact packaged items.
 notes: one short sentence (under 120 characters) on the main assumption; don't repeat recipe details.
-Write food names with normal capitalization, e.g. "Paneer butter masala (homemade)"."""
+Write food names with normal capitalization, e.g. "Paneer butter masala (homemade)".
+sources: when web search gave you an item's numbers, list the page(s) you took them from (title and exact URL, at most 3);
+otherwise an empty list. Never make up a URL.
+draft and changed: null and false, unless the user has unsaved drafts (below)."""
+
+REVISE = """The user has unsaved draft items (listed below with their draft number). Their new message may correct those drafts,
+add new food, or both. Return the COMPLETE list the drafts should become:
+- A draft the message doesn't touch: return it with its draft number and changed = false (its values are kept as they are).
+- A draft the message corrects ("it was 2 packets", "make the rice 150 g", "it was the large size", "no, it was the spicy one",
+  "the oil was 1 tbsp", "that's too high, the label says 180"): return it with its draft number, changed = true, and every
+  field updated consistently: scale all nutrients for a new amount, look the product up again if it is now a different
+  product, recompute the recipe for recipe changes, and update quantity and notes. Keep the user's own numbers when given.
+- A draft the user removes ("remove the coke", "I didn't have the rice"): leave it out.
+- New food in the message: add it with draft = null and changed = false.
+Vague follow-ups ("double it", "make it smaller", "half of that") refer to the most recent draft unless the message says
+which one. Questions about a draft ("where did you get that?") change nothing: return all drafts unchanged."""
 
 NUM = {"type": ["number", "null"]}
 REQ = {"type": "number"}
@@ -65,13 +81,16 @@ RECIPE = {"anyOf": [{"type": "null"}, {
     "required": ["ingredients", "batch_cooked_g", "portion_fraction", "yield_note"],
     "properties": {"ingredients": {"type": "array", "items": INGREDIENT}, "batch_cooked_g": NUM,
                    "portion_fraction": NUM, "yield_note": {"type": "string"}}}]}
+SOURCE = {"type": "object", "additionalProperties": False, "required": ["title", "url"],
+          "properties": {"title": {"type": "string"}, "url": {"type": "string"}}}
 RECIPE_FIELDS = ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["items"],
     "properties": {"items": {"type": "array", "items": {
         "type": "object", "additionalProperties": False,
         "required": ["food", "quantity", "meal", "kcal", "protein_g", "carbs_g", "fat_g",
-                     "fiber_g", "sugar_g", "sodium_mg", "source", "confidence", "notes", "recipe"],
+                     "fiber_g", "sugar_g", "sodium_mg", "source", "confidence", "notes", "recipe",
+                     "sources", "draft", "changed"],
         "properties": {
             "food": {"type": "string"}, "quantity": {"type": "string"}, "meal": {"type": ["string", "null"], "enum": [*MEALS, None]},
             "kcal": REQ, "protein_g": REQ, "carbs_g": REQ, "fat_g": REQ,
@@ -79,10 +98,105 @@ SCHEMA = {
             "source": {"type": "string", "enum": ["label", "estimate", "usual"]},
             "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
             "notes": {"type": "string"}, "recipe": RECIPE,
+            "sources": {"type": "array", "items": SOURCE},
+            "draft": {"type": ["integer", "null"]}, "changed": {"type": "boolean"},
         }}}},
 }
 WEB_SEARCH = os.getenv("FOOD_WEB_SEARCH", "1") != "0"  # look up branded foods' published nutrition
 MAX_IMAGE_CHARS = 8_000_000  # ~6 MB image as a data URL; the phone resizes first
+MAX_DRAFTS = 20
+DRAFT_FIELDS = ("food", "quantity", "meal", "kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g",
+                "sodium_mg", "source", "confidence", "notes", "recipe")
+
+
+def _url_key(url):
+    """Compare URLs by host and path, ignoring scheme, "www.", query strings and trailing slashes."""
+    parts = urlsplit(str(url or "").strip())
+    host = parts.netloc.lower().removeprefix("www.")
+    return host, parts.path.rstrip("/").lower()
+
+
+def clean_sources(sources, allowed=None, same_site=None):
+    """Keep at most 3 http(s) sources; with `allowed`, only URLs the search really returned (no invented links).
+
+    A cited URL that differs only slightly from a page in `same_site` (same website) maps to that page."""
+    by_key, by_host = {}, {}
+    for s in allowed or ():
+        by_key.setdefault(_url_key(s["url"]), s)
+    for s in (allowed or ()) if same_site is None else same_site:
+        by_host.setdefault(_url_key(s["url"])[0], s)
+    out, seen = [], set()
+    for s in sources or ():
+        if not isinstance(s, dict):
+            continue
+        url, title = str(s.get("url") or "").strip(), str(s.get("title") or "").strip()
+        if urlsplit(url).scheme not in ("http", "https") or len(url) > 500:
+            continue
+        if allowed is not None:
+            real = by_key.get(_url_key(url)) or by_host.get(_url_key(url)[0])
+            if not real:
+                continue  # the model cited a page the search never returned
+            url, title = real["url"], real.get("title") or title
+        if url in seen:
+            continue
+        seen.add(url)
+        out.append({"title": (title or urlsplit(url).netloc.removeprefix("www."))[:120], "url": url})
+        if len(out) == 3:
+            break
+    return out
+
+
+def searched_pages(response):
+    """Every page the web search returned or the answer cited, as {title, url}."""
+    pages = []
+    for entry in response.get("output", []):
+        if entry.get("type") == "web_search_call":
+            for s in (entry.get("action") or {}).get("sources") or []:
+                if s.get("url"):
+                    pages.append({"title": s.get("title") or "", "url": s["url"]})
+        for part in entry.get("content") or []:
+            for a in part.get("annotations") or []:
+                if a.get("type") == "url_citation" and a.get("url"):
+                    pages.append({"title": a.get("title") or "", "url": a["url"]})
+    return pages
+
+
+def clean_drafts(drafts):
+    """The phone's unsaved drafts, trimmed to the fields the model needs."""
+    if not drafts:
+        return []
+    if not isinstance(drafts, list) or len(drafts) > MAX_DRAFTS:
+        raise ValueError(f"Send at most {MAX_DRAFTS} drafts")
+    out = []
+    for d in drafts:
+        if not isinstance(d, dict):
+            raise ValueError("Each draft must be an object")
+        item = {k: d.get(k) for k in DRAFT_FIELDS}
+        item["sources"] = clean_sources(d.get("sources"))
+        out.append(item)
+    return out
+
+
+def merge_drafts(items, drafts, pages, raw_drafts=None):
+    """Apply the model's revised list: untouched drafts come back exactly as the user had them."""
+    raw_drafts = raw_drafts or drafts
+    allowed = pages + [s for d in drafts for s in d.get("sources") or []]
+    used, out = set(), []
+    for item in items:
+        index = item.pop("draft", None)
+        changed = item.pop("changed", False)
+        original = drafts[index] if isinstance(index, int) and 0 <= index < len(drafts) and index not in used else None
+        if original is not None:
+            used.add(index)
+            if not changed:
+                out.append({**raw_drafts[index], "changed": False})
+                continue
+        # Earlier drafts' pages count only as exact matches: a new product mustn't borrow the old product's page.
+        item["sources"] = clean_sources(item.get("sources"), allowed, same_site=pages)
+        if original is not None and not item["sources"] and original.get("sources") and item.get("food") == original.get("food"):
+            item["sources"] = original["sources"]  # same product, new amount: the page still applies
+        out.append({**apply_recipe(item), "changed": original is not None})
+    return out
 
 
 def apply_recipe(item):
@@ -110,7 +224,7 @@ def apply_recipe(item):
     return item
 
 
-def extract(text="", image_data_url=None, meals=(), diet_note=None, usual_foods="", recent_log=""):
+def extract(text="", image_data_url=None, meals=(), diet_note=None, usual_foods="", recent_log="", drafts=None):
     text = (text or "").strip()
     if not text and not image_data_url:
         raise ValueError("Type, say, or photograph what you ate")
@@ -129,15 +243,22 @@ def extract(text="", image_data_url=None, meals=(), diet_note=None, usual_foods=
         context += "\nUser's usual foods (name | usual portion | nutrition for that portion):\n" + usual_foods
     if recent_log:
         context += "\nRecent log entries (for leftovers of a batch; date | meal | food | qty | kcal, protein | notes):\n" + recent_log
+    raw_drafts, drafts = drafts or [], clean_drafts(drafts)
+    instructions = INSTRUCTIONS
+    if drafts:
+        instructions += "\n" + REVISE
+        context += "\nUnsaved drafts (draft number: item):\n" + "\n".join(
+            f"{i}: {json.dumps(d, ensure_ascii=False)}" for i, d in enumerate(drafts))
     content = [{"type": "input_text", "text": context + "\nUser says: " + (text or "(photo only)")}]
     if image_data_url:
         content.append({"type": "input_image", "image_url": image_data_url})
     response = request_json("https://api.openai.com/v1/responses", token=api_key, retry=False, timeout=80, body={
-        "model": model, "store": False, "instructions": INSTRUCTIONS,
+        "model": model, "store": False, "instructions": instructions,
         "input": [{"role": "user", "content": content}],
         "text": {"format": {"type": "json_schema", "name": "food_rows", "strict": True, "schema": SCHEMA}},
         # A little reasoning lets the model decide to look up branded foods; generic foods skip the search.
-        **({"tools": [{"type": "web_search"}], "tool_choice": "auto", "reasoning": {"effort": "low"}}
+        **({"tools": [{"type": "web_search"}], "tool_choice": "auto", "reasoning": {"effort": "low"},
+            "include": ["web_search_call.action.sources"]}
            if WEB_SEARCH and not image_data_url else {}),
         "max_output_tokens": 6000,
     })
@@ -148,8 +269,9 @@ def extract(text="", image_data_url=None, meals=(), diet_note=None, usual_foods=
             if part.get("type") == "refusal":
                 raise APIError("The model declined this request: " + part["refusal"][:200])
             if part.get("type") == "output_text":
-                items = json.loads(part["text"])["items"]
-                if not items:
+                # A nameless row is the model's way of saying "nothing here"; treat it as no food.
+                items = [i for i in json.loads(part["text"])["items"] if str(i.get("food") or "").strip()]
+                if not items and not drafts:
                     raise ValueError("No food found in that description or photo. Describe what you ate, or photograph a nutrition label.")
-                return [apply_recipe(i) for i in items]
+                return merge_drafts(items, drafts, searched_pages(response), raw_drafts)
     raise APIError("The model returned no result; try again")

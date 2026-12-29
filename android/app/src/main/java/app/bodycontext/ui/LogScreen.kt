@@ -157,7 +157,8 @@ fun LogScreen(model: AppModel) {
         item {
             SectionCard(title = "Add food") {
                 OutlinedTextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
-                    placeholder = { Text("e.g. 2 eggs and toast. Or a recipe: ate 200 g paneer masala; batch had 400 g paneer, 2 tbsp oil…") },
+                    placeholder = { Text(if (drafts.isNotEmpty()) "Add more food, or correct the items below: “it was 2 packets”, “make the rice 150 g”, “remove the coke”…"
+                        else "e.g. 2 eggs and toast. Or a recipe: ate 200 g paneer masala; batch had 400 g paneer, 2 tbsp oil…") },
                     minLines = 3)
                 photo?.let { bmp ->
                     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -188,7 +189,7 @@ fun LogScreen(model: AppModel) {
                 Button(onClick = {
                     model.estimate(text, photo?.let { Images.toDataUrl(it) }) { text = ""; photo = null }
                 }, enabled = busy == null && (text.isNotBlank() || photo != null), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                    Text(if (busy == "Estimating…") "Estimating…" else "Estimate nutrition")
+                    Text(when { busy == "Estimating…" -> "Estimating…"; drafts.isNotEmpty() -> "Add or update drafts"; else -> "Estimate nutrition" })
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Muted(aiLeft?.let { if (it < 0) "Unlimited AI estimates" else "$it of ${day?.ai_limit ?: it} AI estimates left today" } ?: "", Modifier.weight(1f))
@@ -310,15 +311,18 @@ private fun DraftRow(d: FoodItem, onEdit: () -> Unit, onRemove: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(d.food.ifBlank { "(no name)" }, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(6.dp))
-                    when (d.source) {
-                        "label" -> Pill("label")
-                        "usual" -> Pill("usual", p.good)
-                        "estimate" -> Pill(if (d.confidence == "low") "rough estimate" else "estimate", p.muted)
+                    when {
+                        d.source != "usual" && !d.sources.isNullOrEmpty() -> Pill("web")
+                        d.source == "label" -> Pill("label")
+                        d.source == "usual" -> Pill("usual", p.good)
+                        d.source == "estimate" -> Pill(if (d.confidence == "low") "rough estimate" else "estimate", p.muted)
                     }
+                    if (d.changed == true) { Spacer(Modifier.width(4.dp)); Pill("updated", p.accent) }
                 }
                 Muted("${d.meal.orEmpty().ifBlank { "No meal" }} · ${d.quantity.orEmpty().ifBlank { "—" }}")
                 Text("${Logic.fmt(d.kcal)} kcal · ${Logic.fmt1(d.protein_g)} g P · ${Logic.fmt1(d.carbs_g)} g C · ${Logic.fmt1(d.fat_g)} g F", fontSize = 13.sp)
                 d.notes?.takeIf { it.isNotBlank() && d.recipe == null }?.let { Muted(it, maxLines = 3) }
+                SourceLinks(d.sources)
             }
             IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Edit ${d.food}") }
             IconButton(onClick = onRemove) { Icon(Icons.Default.Close, "Remove ${d.food}") }
@@ -406,6 +410,12 @@ fun ItemSheet(title: String, item: FoodItem, meals: List<String>, date: String?,
         LazyColumn(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)) {
             item { Text(title, style = MaterialTheme.typography.titleLarge) }
+            if (!item.notes.isNullOrBlank() || !item.sources.isNullOrEmpty()) item {
+                Column {
+                    item.notes?.takeIf { it.isNotBlank() }?.let { Muted(it) }
+                    SourceLinks(item.sources)
+                }
+            }
             item { OutlinedTextField(food, { food = it }, label = { Text("Food") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -534,5 +544,23 @@ private fun DraftTotal(drafts: List<FoodItem>, dayKcal: Double, date: String) {
             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f), modifier = Modifier.padding(top = 4.dp))
         else Text("Adds to $date", fontSize = 12.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
             modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** "Source: haldiram.com · coca-cola.com" — each site opens the page the AI read the numbers from. */
+@Composable
+fun SourceLinks(sources: List<app.bodycontext.data.Source>?) {
+    if (sources.isNullOrEmpty()) return
+    val open = androidx.compose.ui.platform.LocalUriHandler.current
+    val p = LocalPalette.current
+    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Muted(if (sources.size == 1) "Source: " else "Sources: ")
+        sources.forEachIndexed { i, s ->
+            val site = runCatching { java.net.URI(s.url).host.removePrefix("www.") }.getOrNull() ?: s.title
+            Text(site + if (i < sources.lastIndex) " · " else "", fontSize = 12.sp, color = p.accent, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
+                    .semantics { contentDescription = "Open source: ${s.title.ifBlank { site }}" }
+                    .clickable { runCatching { open.openUri(s.url) } })
+        }
     }
 }

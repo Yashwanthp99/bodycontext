@@ -47,8 +47,16 @@ def seed(user, today, days=90):
                     wearable_synced_at="2999-01-01T00:00:00+00:00", wearable_history_from=rows[0]["date"])
 
 
-def fake_extract(text="", image=None, *args, **kwargs):
+def fake_extract(text="", image=None, *args, drafts=None, **kwargs):
     """Stands in for the OpenAI call so the app's flow can be tested offline."""
+    if drafts:  # follow-up: keep the drafts, and "2x"/"double" doubles the last one
+        kept = [{**d, "changed": False} for d in drafts]
+        if any(w in text.lower() for w in ("double", "2x", "2 packets")):
+            last = kept[-1]
+            kept[-1] = {**last, **{k: last[k] * 2 for k in ("kcal", "protein_g", "carbs_g", "fat_g") if last.get(k) is not None},
+                        "quantity": f"2 × {last.get('quantity') or 'serving'}", "changed": True}
+            return kept
+        return kept + fake_extract(text, image)
     if image and not text:
         return [{"food": "Protein bar (from label)", "quantity": "1 bar (60 g)", "meal": None, "kcal": 210, "protein_g": 20,
                  "carbs_g": 22, "fat_g": 7, "fiber_g": 3, "sugar_g": 6, "sodium_mg": 180, "source": "label",
